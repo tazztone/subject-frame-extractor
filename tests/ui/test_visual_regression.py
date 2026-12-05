@@ -91,6 +91,8 @@ class TestUIStateConsistency:
 
         # Fill in some data on Source tab
         page.get_by_placeholder(Labels.SOURCE_PLACEHOLDER).fill("test_video.mp4")
+        page.evaluate("document.activeElement?.blur()")
+        page.mouse.move(0, 0)
 
         # Capture initial state
         initial = capture_state_screenshot(page, "consistency_initial")
@@ -99,6 +101,8 @@ class TestUIStateConsistency:
         app_driver.navigate(Labels.TAB_SUBJECT)
         app_driver.navigate(Labels.TAB_METRICS)  # Switch to a mid-flow tab
         app_driver.navigate(Labels.TAB_SOURCE)
+        page.evaluate("document.activeElement?.blur()")
+        page.mouse.move(0, 0)
 
         # Capture return state
         returned = capture_state_screenshot(page, "consistency_returned")

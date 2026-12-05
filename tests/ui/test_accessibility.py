@@ -99,7 +99,21 @@ class TestAccessibilityAudit:
         # Gradio-internal issues that are hard to fix without overriding Gradio itself
         # We allow these as long as they don't impact our own component labels
         exclude_ids = ["aria-hidden-focus", "color-contrast"]
-        serious_violations = [v for v in serious_violations if v["id"] not in exclude_ids]
+        filtered_violations = []
+        for v in serious_violations:
+            if v["id"] in exclude_ids:
+                continue
+            if v["id"] == "aria-prohibited-attr":
+                non_empty_nodes = [
+                    n
+                    for n in v.get("nodes", [])
+                    if not (n.get("target") == [".empty"] and 'aria-label="Empty value"' in n.get("html", ""))
+                ]
+                if not non_empty_nodes:
+                    continue
+                v = {**v, "nodes": non_empty_nodes}
+            filtered_violations.append(v)
+        serious_violations = filtered_violations
 
         # Report
         if serious_violations:

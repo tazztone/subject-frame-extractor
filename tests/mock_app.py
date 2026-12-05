@@ -34,6 +34,7 @@ import core.xmp_writer
 
 # Import core modules early for patching
 import ui.app_ui
+import ui.handlers.filtering_handler as fh
 import ui.handlers.pipeline_handlers as ph
 import ui.handlers.subject_handler as sh
 from core.application_state import ApplicationState
@@ -319,10 +320,12 @@ def build_mock_app(downloads_dir=None):
     core.photo_utils.ingest_folder = mock_ingest_folder
     core.xmp_writer.export_xmps_for_photos = mock_export_xmps_for_photos
     core.export.export_kept_frames = mock_export_kept_frames
+    mock_dry_run = MagicMock(return_value="🔍 Dry Run: 10 / 10 frames would be exported.")
+    core.export.dry_run_export = mock_dry_run
 
-    # Patch bound imports in ui modules
-    ui.app_ui.export_kept_frames = mock_export_kept_frames
-    ui.app_ui.dry_run_export = MagicMock(return_value="🔍 Dry Run: 10 / 10 frames would be exported.")
+    # Patch bound imports in ui handlers
+    fh.export_kept_frames = mock_export_kept_frames
+    fh.dry_run_export = mock_dry_run
 
     mock_scan_faces = MagicMock(return_value=[])
     core.face_clustering.scan_faces_in_session = mock_scan_faces
