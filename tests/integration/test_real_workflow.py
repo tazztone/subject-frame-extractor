@@ -209,16 +209,15 @@ def test_real_end_to_end_workflow(tmp_path, tracker_model):
     print("\n--- [STAGE 6: QUALITY ANALYSIS] ---")
     sys.path.append(str(Path(__file__).parent.parent.parent / "scripts"))
     try:
-        from verify_quality import QualityVerifier
+        from verify_quality import verify
 
-        verifier = QualityVerifier(output_dir)
-        report = verifier.verify()
+        report = verify(output_dir)
 
         assert report["status"] == "PASS", f"Quality check failed: {report['errors']}"
         print(f"✅ Quality check passed with warnings: {report['warnings']}")
 
     except ImportError:
-        print("⚠️ Could not import QualityVerifier script. Skipping deep analysis.")
+        print("⚠️ Could not import verify_quality script. Skipping deep analysis.")
 
     print("\n🎉 E2E VERIFICATION SUCCESSFUL!")
 
