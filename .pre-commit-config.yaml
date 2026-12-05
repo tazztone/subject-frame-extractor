@@ -3,7 +3,6 @@ repos:
     rev: v4.6.0
     hooks:
       - id: trailing-whitespace
-        exclude: ^docs/(TESTS_CODE_REFERENCE|AGENTS_CODE_REFERENCE)\.md$
       - id: end-of-file-fixer
       - id: check-yaml
       - id: check-added-large-files
@@ -27,12 +26,3 @@ repos:
         files: ^(core/|tests/unit/|tests/conftest\.py)
         stages: [pre-commit]
         description: Run fast unit tests only when core or unit test files change.
-
-      - id: update-agents-md
-        name: update-agents-md
-        entry: uv run --no-sync python scripts/update_agents_md.py
-        language: system
-        pass_filenames: false
-        files: ^(core/|ui/|app\.py|cli\.py|scripts/|tests/)
-        stages: [pre-commit]
-        description: Keep AGENTS_CODE_REFERENCE.md in sync with the codebase.

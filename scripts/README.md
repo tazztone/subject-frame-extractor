@@ -39,7 +39,6 @@ uv run --no-sync pytest tests/regression/ -v
 | :--- | :--- | :--- | :--- |
 | [run_ux_audit.py](run_ux_audit.py) | Python | Runs the UX accessibility audit (Axe-core), layout diagnostics, and responsiveness checks. | `uv run python scripts/run_ux_audit.py` |
 | [verify_quality.py](verify_quality.py) | Python | Evaluates pipeline outputs (mask yield rates, face similarities, average NIQE metrics) and appends results to `tests/integration/HISTORY.csv`. | `uv run python scripts/verify_quality.py <output_directory>` |
-| [update_agents_md.py](update_agents_md.py) | Python | Scans codebase ASTs and generates the code reference files `docs/AGENTS_CODE_REFERENCE.md` and `docs/TESTS_CODE_REFERENCE.md`. Run on demand; these files are not tracked. | `uv run python scripts/update_agents_md.py` |
 | [generate_todo_report.py](generate_todo_report.py) | Python | Scans the codebase for TODO/FIXME annotations and writes `TODO_REPORT.md`. | `uv run python scripts/generate_todo_report.py` |
 | [take_screenshot.py](take_screenshot.py) | Python | Uses Playwright to take a screenshot of the running web UI at `http://localhost:7860`. | `uv run python scripts/take_screenshot.py` |
 | [diff_upstream_sam3.sh](diff_upstream_sam3.sh) | Bash | Diffs the vendored SAM3 library against the upstream Facebook Research repository. | `bash scripts/diff_upstream_sam3.sh` |

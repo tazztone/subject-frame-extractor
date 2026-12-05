@@ -15,6 +15,7 @@
 
 - **SAM3.1 Multiplex**: The project's default tracker model and baseline for all integration tests.
 - **Architectural Isolation**: NEVER import from `ui/` inside `core/`.
+- **Code Discovery**: Use the `codebase-memory-mcp` graph tools (`search_graph`, `trace_path`, `get_code_snippet`, `query_graph`). Static code reference files are no longer generated.
 - **UI Safety Contract**: Event methods in `app_ui.py` MUST be wrapped in `@safe_ui_callback("Context")` from `ui.decorators`.
 - **Unhashable Config**: NEVER use `@lru_cache` on functions taking `Config`.
 - **Test Coverage Constraint**: Running individual tests directly with pytest will fail the global coverage threshold check (`fail-under=80`). Run the full unit/integration suite, or append `--no-cov` (e.g. `pytest tests/unit/test_signatures.py --no-cov`) during isolated test runs.
