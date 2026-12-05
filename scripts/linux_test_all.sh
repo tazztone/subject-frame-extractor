@@ -10,10 +10,6 @@ cd "$SCRIPT_DIR/.."
 NVIDIA_LIBS=$(find "$PWD/.venv/lib/python3.12/site-packages/nvidia" -type d -name "lib" | paste -sd : -)
 export LD_LIBRARY_PATH="$NVIDIA_LIBS:$LD_LIBRARY_PATH"
 
-echo "----------------------------------------"
-echo "Subject Frame Extractor - Running ALL TESTS"
-echo "----------------------------------------"
-
 # Create log directory
 LOG_DIR="tests/results/logs"
 mkdir -p "$LOG_DIR"
@@ -40,31 +36,20 @@ run_and_log() {
 }
 
 # 1. Unit Tests
-echo "--- Stage 1: Unit Tests ---"
 run_and_log "Unit" bash "$SCRIPT_DIR/linux_test_unit.sh"
 if [ $? -ne 0 ]; then exit 1; fi
 
 # 2. Integration Tests
-echo ""
-echo "--- Stage 2: Integration Tests ---"
 run_and_log "Integration" bash "$SCRIPT_DIR/linux_test_integration.sh"
 if [ $? -ne 0 ]; then exit 1; fi
 
 # 3. UI/E2E Tests
-echo ""
-echo "--- Stage 3: UI/E2E Tests ---"
 run_and_log "UI" bash "$SCRIPT_DIR/linux_test_ui.sh" --no-cov
 if [ $? -ne 0 ]; then exit 1; fi
 
 # 4. Regression Tests
-echo ""
-echo "--- Stage 4: Regression Tests ---"
 run_and_log "Regression" env PYTEST_INTEGRATION_MODE=true uv run --no-sync pytest tests/regression/ --no-cov "$@"
 if [ $? -ne 0 ]; then exit 1; fi
 
-echo ""
-echo "----------------------------------------"
-echo "SUCCESS: ALL TESTS PASSED."
-echo "Performance details (timings) saved to: $LOG_FILE"
+echo "SUCCESS: ALL TESTS PASSED. Performance details: $LOG_FILE"
 echo "To view slowest tests: sort -hr $LOG_FILE | head -n 20"
-echo "----------------------------------------"
