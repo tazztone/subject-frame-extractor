@@ -250,7 +250,7 @@ class TestAppUI:
         gallery = MagicMock()
         gallery.selection = {"index": 0}
         app_state.all_frames_data = None
-        assert app_ui.calculate_visual_diff(gallery, app_state, "Fast (pHash)", 5, 0.9, 0.2) is None
+        assert app_ui.filtering_handler.calculate_visual_diff(gallery, app_state, "Fast (pHash)", 5, 0.9, 0.2) is None
 
     def test_scene_handler_update_gallery_layout(self, app_ui):
         """Verify gallery layout update writes self.config without requiring app_state.config."""
