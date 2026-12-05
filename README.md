@@ -116,7 +116,7 @@ Apache License 2.0 — see [LICENSE](LICENSE).
 
 This project uses a semi-automated TODO tracking system to prioritize refactors and features.
 
-- **Check Current Debt**: Run `uv run python scripts/generate_todo_report.py` to generate `TODO_REPORT.md`.
+- **Check Current Debt**: Run `rg "TODO:" -g '*.py' -g '*.md' -g '*.sh'` to list open TODOs.
 - **Top Priorities**:
     1.  [Medium] Add temporal consistency smoothing between frames in `MaskPropagator`.
     2.  [Medium] Add adaptive quality thresholds based on propagation distance.
