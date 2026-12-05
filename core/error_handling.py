@@ -7,6 +7,8 @@ import time
 import traceback
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
+from core.logger import log_with_component
+
 if TYPE_CHECKING:
     from core.logger import LoggerLike
 
@@ -24,22 +26,6 @@ class ErrorHandler:
         self.logger = logger
         self.max_attempts = max_attempts
         self.backoff_seconds = backoff_seconds
-
-    def _log_with_component(self, level: str, message: str, component: str, **kwargs):
-        """Helper to call logger with or without component support."""
-        log_fn = getattr(self.logger, level.lower())
-        # Check if the logger method supports 'component' directly (like AppLogger)
-        # We can't easily check the signature at runtime for every call, but we know our AppLogger.
-        # A more robust way is to check if it's an instance of AppLogger or just check if it's a proxy.
-        from core.logger import AppLogger
-
-        if isinstance(self.logger, AppLogger):
-            log_fn(message, component=component, **kwargs)
-        else:
-            # For standard logger, put component in 'extra'
-            extra = kwargs.pop("extra", {})
-            extra["component"] = component
-            log_fn(message, extra=extra, **kwargs)
 
     def with_retry(
         self,
@@ -72,14 +58,16 @@ class ErrorHandler:
                         last_exception = e
                         if attempt < max_attempts - 1:
                             sleep_time = backoff_seconds[min(attempt, len(backoff_seconds) - 1)]
-                            self._log_with_component(
+                            log_with_component(
+                                self.logger,
                                 "warning",
                                 f"Attempt {attempt + 1} failed, retrying in {sleep_time}s: {str(e)}",
                                 component="error_handler",
                             )
                             time.sleep(sleep_time)
                         else:
-                            self._log_with_component(
+                            log_with_component(
+                                self.logger,
                                 "error",
                                 f"All retry attempts failed for {func.__name__}: {str(e)}",
                                 component="error_handler",

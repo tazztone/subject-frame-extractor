@@ -25,11 +25,11 @@ from ui.decorators import safe_ui_callback
 from ui.gallery_utils import on_filters_changed
 from ui.handlers import FilteringHandler, PipelineHandler, SceneHandler, SubjectHandler
 from ui.tabs import (
-    ExtractionTabBuilder,
-    FilteringTabBuilder,
-    MetricsTabBuilder,
-    SceneTabBuilder,
-    SubjectTabBuilder,
+    build_extraction_tab,
+    build_filtering_tab,
+    build_metrics_tab,
+    build_scene_tab,
+    build_subject_tab,
 )
 
 
@@ -443,19 +443,19 @@ class AppUI:
         with gr.Tabs() as main_tabs:
             self.components["main_tabs"] = main_tabs
             with gr.Tab("Source", id=0):
-                ExtractionTabBuilder(self).build()
+                build_extraction_tab(self)
             with gr.Tab("Subject", id=1) as define_subject_tab:
                 self.components["define_subject_tab"] = define_subject_tab
-                SubjectTabBuilder(self).build()
+                build_subject_tab(self)
             with gr.Tab("Scenes", id=2) as scene_selection_tab:
                 self.components["scene_selection_tab"] = scene_selection_tab
-                SceneTabBuilder(self).build()
+                build_scene_tab(self)
             with gr.Tab("Metrics", id=3) as metrics_tab:
                 self.components["metrics_tab"] = metrics_tab
-                MetricsTabBuilder(self).build()
+                build_metrics_tab(self)
             with gr.Tab("Export", id=4) as filtering_tab:
                 self.components["filtering_tab"] = filtering_tab
-                FilteringTabBuilder(self).build()
+                build_filtering_tab(self)
 
     def _build_footer(self):
         """Builds the footer with status bar, logs, and help section."""
@@ -1292,6 +1292,55 @@ class AppUI:
                 return comparison_image
         return None
 
+    def _prepare_export_event(
+        self,
+        state: ApplicationState,
+        enable_crop: bool,
+        crop_ars: str,
+        crop_padding: int,
+        enable_xmp_export: bool,
+        require_face_match: bool,
+        dedup_thresh: int,
+        dedup_method_ui: str,
+        *slider_values: float,
+        context_label: str,
+    ) -> tuple[ApplicationState, Optional[ExportEvent], Optional[dict]]:
+        """Self-heals frame data from DB if needed and builds an ExportEvent."""
+        if state.all_frames_data is None and state.analysis_output_dir:
+            self.logger.info(f"[{context_label}] all_frames_data is None — loading from DB before export.")
+            state = self._load_frames_into_state(state)
+
+        if not state.all_frames_data:
+            return (
+                state,
+                None,
+                {
+                    self.components["application_state"]: state,
+                    self.components["unified_status"]: "⚠️ No frames loaded. Run Analysis first.",
+                },
+            )
+
+        slider_values_dict = dict(zip(sorted(self.components["metric_sliders"].keys()), slider_values))
+        dedup_method = self._map_dedup_method(dedup_method_ui)
+        filter_args: dict[str, Any] = {
+            **slider_values_dict,
+            "require_face_match": require_face_match,
+            "dedup_thresh": dedup_thresh,
+            "dedup_method": dedup_method,
+            "enable_dedup": dedup_method != "None",
+        }
+        event = ExportEvent(
+            all_frames_data=state.all_frames_data,
+            output_dir=state.analysis_output_dir,
+            video_path=state.extracted_video_path,
+            enable_crop=enable_crop,
+            crop_ars=crop_ars,
+            crop_padding=crop_padding,
+            enable_xmp_export=enable_xmp_export,
+            filter_args=filter_args,
+        )
+        return state, event, None
+
     @safe_ui_callback("Export")
     def export_kept_frames_wrapper(
         self,
@@ -1306,52 +1355,22 @@ class AppUI:
         *slider_values: float,
     ) -> dict:
         """Wrapper to execute the final frame export."""
-        # Self-heal: load frames if the lazy tab-select hasn't fired yet
-        if state.all_frames_data is None and state.analysis_output_dir:
-            self.logger.info("[Export] all_frames_data is None — loading from DB before export.")
-            state = self._load_frames_into_state(state)
-
-        if not state.all_frames_data:
-            return {
-                self.components["application_state"]: state,
-                self.components["unified_status"]: "⚠️ No frames loaded. Run Analysis first.",
-            }
-
-        all_frames_data = state.all_frames_data
-        output_dir = state.analysis_output_dir
-        video_path = state.extracted_video_path
-
-        slider_values_dict = {k: v for k, v in zip(sorted(self.components["metric_sliders"].keys()), slider_values)}
-        dedup_method = self._map_dedup_method(dedup_method_ui)
-        filter_args: dict[str, Any] = slider_values_dict
-        filter_args.update(
-            {
-                "require_face_match": require_face_match,
-                "dedup_thresh": dedup_thresh,
-                "dedup_method": dedup_method,
-                "enable_dedup": dedup_method != "None",
-            }
+        state, event, err_resp = self._prepare_export_event(
+            state,
+            enable_crop,
+            crop_ars,
+            crop_padding,
+            enable_xmp_export,
+            require_face_match,
+            dedup_thresh,
+            dedup_method_ui,
+            *slider_values,
+            context_label="Export",
         )
-        msg = export_kept_frames(
-            ExportEvent(
-                all_frames_data=all_frames_data,
-                output_dir=output_dir,
-                video_path=video_path,
-                enable_crop=enable_crop,
-                crop_ars=crop_ars,
-                crop_padding=crop_padding,
-                enable_xmp_export=enable_xmp_export,
-                filter_args=filter_args,
-            ),
-            self.config,
-            self.logger,
-            self.thumbnail_manager,
-            self.cancel_event,
-        )
-        return {
-            self.components["application_state"]: state,
-            self.components["unified_status"]: msg,
-        }
+        if err_resp or event is None:
+            return err_resp or {}
+        msg = export_kept_frames(event, self.config, self.logger, self.thumbnail_manager, self.cancel_event)
+        return {self.components["application_state"]: state, self.components["unified_status"]: msg}
 
     @safe_ui_callback("Export Dry Run")
     def dry_run_export_wrapper(
@@ -1367,48 +1386,20 @@ class AppUI:
         *slider_values: float,
     ) -> dict:
         """Wrapper to perform a dry run of the export."""
-        # Self-heal: load frames if the lazy tab-select hasn't fired yet
-        if state.all_frames_data is None and state.analysis_output_dir:
-            self.logger.info("[Dry Run] all_frames_data is None — loading from DB before export.")
-            state = self._load_frames_into_state(state)
-
-        if not state.all_frames_data:
-            return {
-                self.components["application_state"]: state,
-                self.components["unified_status"]: "⚠️ No frames loaded. Run Analysis first.",
-            }
-
-        all_frames_data = state.all_frames_data
-        output_dir = state.analysis_output_dir
-        video_path = state.extracted_video_path
-
-        slider_values_dict = {k: v for k, v in zip(sorted(self.components["metric_sliders"].keys()), slider_values)}
-        dedup_method = self._map_dedup_method(dedup_method_ui)
-        filter_args: dict[str, Any] = slider_values_dict
-        filter_args.update(
-            {
-                "require_face_match": require_face_match,
-                "dedup_thresh": dedup_thresh,
-                "dedup_method": dedup_method,
-                "enable_dedup": dedup_method != "None",
-            }
+        state, event, err_resp = self._prepare_export_event(
+            state,
+            enable_crop,
+            crop_ars,
+            crop_padding,
+            enable_xmp_export,
+            require_face_match,
+            dedup_thresh,
+            dedup_method_ui,
+            *slider_values,
+            context_label="Dry Run",
         )
-        msg = dry_run_export(
-            ExportEvent(
-                all_frames_data=all_frames_data,
-                output_dir=output_dir,
-                video_path=video_path,
-                enable_crop=enable_crop,
-                crop_ars=crop_ars,
-                crop_padding=crop_padding,
-                enable_xmp_export=enable_xmp_export,
-                filter_args=filter_args,
-            ),
-            self.config,
-            self.logger,
-        )
+        if err_resp or event is None:
+            return err_resp or {}
+        msg = dry_run_export(event, self.config, self.logger)
         self.logger.info(msg)
-        return {
-            self.components["application_state"]: state,
-            self.components["unified_status"]: msg,
-        }
+        return {self.components["application_state"]: state, self.components["unified_status"]: msg}

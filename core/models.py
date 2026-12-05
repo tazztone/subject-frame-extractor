@@ -245,31 +245,26 @@ class AnalysisParameters(BaseModel):
                 kwargs["pre_sample_nth"] = 1
 
         valid_keys = set(cls.model_fields.keys())
-        # Initialize defaults for compute metrics
         defaults: dict[str, Any] = {f: False for f in valid_keys if f.startswith("compute_")}
+
+        def _unwrap_optional(annotation: Any) -> Any:
+            import types
+            from typing import get_args, get_origin
+
+            origin = get_origin(annotation)
+            if origin is Union or isinstance(annotation, types.UnionType):
+                return next((t for t in get_args(annotation) if t is not type(None)), annotation)
+            return annotation
 
         config_defaults = config.model_dump()
         for key in valid_keys:
             if f"default_{key}" in config_defaults:
                 val = config_defaults[f"default_{key}"]
-                target_type = cls.model_fields[key].annotation
+                target_type = _unwrap_optional(cls.model_fields[key].annotation)
                 if target_type is None:
                     continue
                 try:
-                    # Pick the first non-None type for Optional fields
-                    import types
-
-                    is_union = (hasattr(target_type, "__origin__") and target_type.__origin__ is Union) or isinstance(
-                        target_type, types.UnionType
-                    )
-
-                    if is_union:
-                        if hasattr(target_type, "__args__"):
-                            args = target_type.__args__
-                            target_type = next((t for t in args if t is not type(None)), target_type)
-
-                    if target_type is not None:
-                        defaults[key] = _coerce(val, target_type)
+                    defaults[key] = _coerce(val, target_type)
                 except (ValueError, TypeError):
                     pass
 
@@ -287,24 +282,11 @@ class AnalysisParameters(BaseModel):
                 if isinstance(value, str) and not value.strip() and key not in ["text_prompt", "face_ref_img_path"]:
                     continue
 
-                target_type = cls.model_fields[key].annotation
+                target_type = _unwrap_optional(cls.model_fields[key].annotation)
                 if target_type is None:
                     continue
                 try:
-                    # Handle Optional types (extract the inner type)
-                    import types
-
-                    is_union = (hasattr(target_type, "__origin__") and target_type.__origin__ is Union) or isinstance(
-                        target_type, types.UnionType
-                    )
-                    if is_union:
-                        if hasattr(target_type, "__args__"):
-                            args = target_type.__args__
-                            target_type = next((t for t in args if t is not type(None)), target_type)
-
-                    if target_type is not None:
-                        setattr(instance, key, _coerce(value, target_type))
-
+                    setattr(instance, key, _coerce(value, target_type))
                 except (ValueError, TypeError):
                     logger.warning(
                         f"Could not coerce UI value for '{key}' to {target_type}. Using default.",

@@ -47,24 +47,53 @@ if TYPE_CHECKING:
     from core.models import AnalysisParameters, Scene
 
 
+def _exception_to_failure(exc: Exception, logger: Any = None) -> Any:
+    """Maps an exception to a standardized PipelineFailure and logs it."""
+    from core.models import PipelineFailure
+
+    if isinstance(exc, FileNotFoundError):
+        msg = f"File not found: {exc}"
+        if logger:
+            logger.error(msg)
+        return PipelineFailure(unified_log=f"[ERROR] {msg}", status_message="File not found", error_message=str(exc))
+
+    if isinstance(exc, (ValueError, TypeError)):
+        msg = f"Invalid input: {exc}"
+        if logger:
+            logger.error(msg)
+        return PipelineFailure(unified_log=f"[ERROR] {msg}", status_message="Invalid input", error_message=str(exc))
+
+    if isinstance(exc, RuntimeError):
+        if "CUDA out of memory" in str(exc):
+            if logger:
+                logger.error("CUDA OOM")
+            return PipelineFailure(
+                unified_log="[ERROR] CUDA OOM", status_message="GPU memory error", error_message="CUDA out of memory"
+            )
+        msg = f"Runtime error: {exc}"
+        if logger:
+            logger.error(msg)
+        return PipelineFailure(unified_log=f"[ERROR] {msg}", status_message="Processing error", error_message=str(exc))
+
+    msg = f"Unexpected error: {exc}\n{traceback.format_exc()}"
+    if logger:
+        logger.critical(msg)
+    else:
+        print(f"CRITICAL: {msg}")
+    return PipelineFailure(unified_log=f"[CRITICAL] {msg}", status_message="Critical error", error_message=str(exc))
+
+
 def handle_common_errors(result_class_or_func: Any = None):
     """Decorator to catch common exceptions and return a standardized PipelineFailure or yield it if a generator."""
     from pydantic import BaseModel
 
-    is_decorator_factory = True
-    if result_class_or_func is not None:
-        if callable(result_class_or_func):
-            if isinstance(result_class_or_func, type) and issubclass(result_class_or_func, BaseModel):
-                is_decorator_factory = True
-            else:
-                is_decorator_factory = False
+    is_decorator_factory = result_class_or_func is None or (
+        isinstance(result_class_or_func, type) and issubclass(result_class_or_func, BaseModel)
+    )
 
     def decorator(func: Callable) -> Callable:
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
-            is_gen = inspect.isgeneratorfunction(func)
-
-            # Try to find logger in args or kwargs
             logger = kwargs.get("logger")
             if not logger:
                 context = kwargs.get("context")
@@ -75,121 +104,28 @@ def handle_common_errors(result_class_or_func: Any = None):
                         if hasattr(arg, "logger"):
                             logger = arg.logger
                             break
-                        elif hasattr(arg, "critical") and hasattr(arg, "error"):
+                        if hasattr(arg, "critical") and hasattr(arg, "error"):
                             logger = arg
                             break
 
-            if is_gen:
+            if inspect.isgeneratorfunction(func):
 
                 def gen_wrapper():
                     try:
                         yield from func(*args, **kwargs)
-                    except FileNotFoundError as e:
-                        msg = f"File not found: {e}"
-                        if logger:
-                            logger.error(msg)
-                        from core.models import PipelineFailure
-
-                        yield PipelineFailure(
-                            unified_log=f"[ERROR] {msg}",
-                            status_message="File not found",
-                            error_message=str(e),
-                        )
-                    except (ValueError, TypeError) as e:
-                        msg = f"Invalid input: {e}"
-                        if logger:
-                            logger.error(msg)
-                        from core.models import PipelineFailure
-
-                        yield PipelineFailure(
-                            unified_log=f"[ERROR] {msg}",
-                            status_message="Invalid input",
-                            error_message=str(e),
-                        )
-                    except RuntimeError as e:
-                        from core.models import PipelineFailure
-
-                        if "CUDA out of memory" in str(e):
-                            msg = "CUDA OOM"
-                            if logger:
-                                logger.error(msg)
-                            yield PipelineFailure(
-                                unified_log=f"[ERROR] {msg}",
-                                status_message="GPU memory error",
-                                error_message="CUDA out of memory",
-                            )
-                        else:
-                            msg = f"Runtime error: {e}"
-                            if logger:
-                                logger.error(msg)
-                            yield PipelineFailure(
-                                unified_log=f"[ERROR] {msg}",
-                                status_message="Processing error",
-                                error_message=str(e),
-                            )
                     except Exception as e:
-                        from core.models import PipelineFailure
-
-                        msg = f"Unexpected error: {e}\n{traceback.format_exc()}"
-                        if logger:
-                            logger.critical(msg)
-                        else:
-                            print(f"CRITICAL: {msg}")
-                        yield PipelineFailure(
-                            unified_log=f"[CRITICAL] {msg}",
-                            status_message="Critical error",
-                            error_message=str(e),
-                        )
+                        yield _exception_to_failure(e, logger)
 
                 return gen_wrapper()
 
             try:
                 return func(*args, **kwargs)
-            except FileNotFoundError as e:
-                from core.models import PipelineFailure
-
-                return PipelineFailure(
-                    unified_log=f"[ERROR] File not found: {e}",
-                    status_message="File not found",
-                    error_message=str(e),
-                )
-            except (ValueError, TypeError) as e:
-                from core.models import PipelineFailure
-
-                return PipelineFailure(
-                    unified_log=f"[ERROR] Invalid input: {e}",
-                    status_message="Invalid input",
-                    error_message=str(e),
-                )
-            except RuntimeError as e:
-                from core.models import PipelineFailure
-
-                if "CUDA out of memory" in str(e):
-                    return PipelineFailure(
-                        unified_log="[ERROR] CUDA OOM",
-                        status_message="GPU memory error",
-                        error_message="CUDA out of memory",
-                    )
-                return PipelineFailure(
-                    unified_log=f"[ERROR] Runtime error: {e}",
-                    status_message="Processing error",
-                    error_message=str(e),
-                )
             except Exception as e:
-                from core.models import PipelineFailure
-
-                return PipelineFailure(
-                    unified_log=f"[CRITICAL] Unexpected error: {e}\n{traceback.format_exc()}",
-                    status_message="Critical error",
-                    error_message=str(e),
-                )
+                return _exception_to_failure(e, logger)
 
         return wrapper
 
-    if is_decorator_factory:
-        return decorator
-    else:
-        return decorator(result_class_or_func)
+    return decorator if is_decorator_factory else decorator(result_class_or_func)
 
 
 def estimate_totals(params: "AnalysisParameters", video_info: dict, scenes: Optional[list["Scene"]]) -> dict:
