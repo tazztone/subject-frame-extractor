@@ -38,7 +38,7 @@ Run everything through `uv` so the correct environment is used.
 | `scripts/linux_test_integration.sh` | Serial GPU/backend tests. | `bash scripts/linux_test_integration.sh` |
 | `scripts/linux_test_ui.sh` | Playwright UI tests with `xdist`. | `bash scripts/linux_test_ui.sh` |
 | `scripts/linux_test_sam3.sh` | Heavy SAM3 integration/E2E tests. | `bash scripts/linux_test_sam3.sh` |
-| `scripts/linux_test_cov.sh` | Unit tests plus an HTML coverage report. | `bash scripts/linux_test_cov.sh` |
+| `pytest --cov=core --cov=ui --cov-report=html:htmlcov tests/unit/` | Unit tests plus an HTML coverage report. | `uv run --no-sync pytest --cov=core --cov=ui --cov-report=html:htmlcov tests/unit/` |
 
 Regression tests have no dedicated runner:
 
@@ -165,7 +165,7 @@ See `tests/unit/test_concurrency.py`.
 ## Coverage & Performance
 
 - **Enforced coverage**: `--cov-fail-under=80` in `pyproject.toml`. Running a single test file directly usually fails this threshold; append `--no-cov` for isolated runs.
-- **Manual report**: `bash scripts/linux_test_cov.sh` writes `htmlcov/index.html`.
+- **Manual report**: `uv run --no-sync pytest --cov=core --cov=ui --cov-report=html:htmlcov tests/unit/` writes `htmlcov/index.html`.
 - **Performance log**: `scripts/linux_test_all.sh` writes `tests/results/logs/test_performance.log` in `[duration]s [test_name]` format. Use the slowest-durations section to find tests that need better mocking or optimization.
 
 ## Common Gotchas

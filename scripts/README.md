@@ -11,7 +11,6 @@ This directory contains test runners and quality auditing.
 | [linux_test_ui.sh](linux_test_ui.sh) | Linux | Runs parallel UI/E2E browser automation tests using Playwright and `xdist`. | `bash scripts/linux_test_ui.sh` |
 | [linux_test_integration.sh](linux_test_integration.sh) | Linux | Runs serial integration tests (requires real PyTorch models and GPU). | `bash scripts/linux_test_integration.sh` |
 | [linux_test_sam3.sh](linux_test_sam3.sh) | Linux | Runs heavyweight integration/E2E tests targeting SAM3 tracking. | `bash scripts/linux_test_sam3.sh` |
-| [linux_test_cov.sh](linux_test_cov.sh) | Linux | Runs unit tests and generates a local HTML coverage report (`htmlcov/index.html`). | `bash scripts/linux_test_cov.sh` |
 
 Regression tests have no dedicated script; run them directly:
 
