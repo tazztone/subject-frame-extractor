@@ -288,7 +288,7 @@ class SubjectTabBuilder:
                             "choices": self.app.SUBJECT_DETECTOR_MODEL_CHOICES,
                             "value": self.config.default_subject_detector_model,
                             "label": "Subject Detector Fallback",
-                            "info": "Used by SAM2 + Automatic mode.",
+                            "info": "Used by Automatic seeding mode.",
                         },
                     ),
                 )

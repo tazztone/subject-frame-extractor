@@ -178,12 +178,7 @@ class SeedSelector:
         # Centralized tracker interaction - only if session is active
         # In pre-analysis, we don't usually have an active session yet,
         # so we skip this and let get_mask_for_bbox handle it with a temp session.
-        has_session = False
-        if self.tracker:
-            if hasattr(self.tracker, "_state"):  # SAM2
-                has_session = self.tracker._state is not None
-            elif hasattr(self.tracker, "session_id"):  # SAM3
-                has_session = self.tracker.session_id is not None
+        has_session = bool(self.tracker and getattr(self.tracker, "session_id", None) is not None)
 
         if box is not None and self.tracker is not None and has_session:
             frame_idx = getattr(scene, "best_frame", 0) if scene else 0

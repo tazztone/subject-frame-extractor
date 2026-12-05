@@ -28,7 +28,7 @@ class MaskPropagator:
     """
     Propagates segmentation masks from a seed frame to surrounding frames.
 
-    Uses a subject tracker (e.g., SAM2.1 or SAM3) to propagate masks forward
+    Uses a subject tracker (SAM3) to propagate masks forward
     and backward from a seed frame where the subject was initially identified.
     """
 
