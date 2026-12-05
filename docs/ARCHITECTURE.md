@@ -26,7 +26,7 @@ Video / image folder / YouTube URL
 | UI | Gradio 6.x |
 | Config | Pydantic v2 and pydantic-settings; `.env` and `APP_*` environment variables |
 | Segmentation and tracking | SAM 3.1, vendored in `sam3_vendored/` |
-| Subject detection | YOLO26 ONNX and YOLO12l-Seg, 80 COCO classes, onnxruntime-gpu |
+| Subject detection | YOLO12l-Seg (default) and YOLO26 ONNX (80 COCO classes), onnxruntime-gpu |
 | Face analysis | InsightFace `buffalo_l`, MediaPipe landmarks |
 | Quality | NIQE, Laplacian sharpness, entropy, pHash, LPIPS |
 | Media | FFmpeg, OpenCV, yt-dlp, ExifTool |
