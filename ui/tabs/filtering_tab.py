@@ -96,18 +96,6 @@ def build_filtering_tab(app: "AppUI") -> None:
                         "elem_id": "dedup_thresh_input",
                     },
                 )
-                # Hidden inputs
-                app._create_component("ssim_threshold_input", "slider", {"visible": False, "value": 0.95})
-                app._create_component("lpips_threshold_input", "slider", {"visible": False, "value": 0.1})
-
-                with gr.Row():
-                    app._create_component(
-                        "dedup_visual_diff_input",
-                        "checkbox",
-                        {"label": "Show Diff", "value": False, "visible": False},
-                    )
-                    app._create_component("calculate_diff_button", "button", {"value": "Inspect Duplicates"})
-                app._create_component("visual_diff_image", "image", {"label": "Visual Diff", "visible": False})
 
             # 3. Dynamic Metric Accordions
             from core.operators.registry import OperatorRegistry

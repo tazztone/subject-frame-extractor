@@ -628,6 +628,15 @@ class AppUI:
             clean_args.update({"compute_face_sim": False, "face_ref_img_path": ""})
         return PreAnalysisEvent.model_validate(clean_args)
 
+    def _pipeline_control_updates(self, active: bool) -> dict:
+        """Builds Gradio updates for cancel and pause buttons."""
+        updates: dict = {}
+        if "cancel_button" in self.components:
+            updates[self.components["cancel_button"]] = gr.update(interactive=active)
+        if "pause_button" in self.components:
+            updates[self.components["pause_button"]] = gr.update(value="Pause", interactive=active)
+        return updates
+
     def _run_pipeline(
         self,
         pipeline_func: Callable,
@@ -646,7 +655,13 @@ class AppUI:
             success_callback: Optional callback to run on successful completion.
         """
         self.is_busy = True
+        self.cancel_event.clear()
+        self.pause_event.set()
         generator = None
+        busy_controls = self._pipeline_control_updates(True)
+        idle_controls = self._pipeline_control_updates(False)
+        if busy_controls:
+            yield busy_controls
         try:
             from core.context import AnalysisContext
             from core.models import (
@@ -672,7 +687,7 @@ class AppUI:
             generator = pipeline_func(event, context)
             for result in generator:
                 if self.cancel_event.is_set():
-                    yield {self.components["unified_log"]: "Cancelled by user."}
+                    yield {self.components["unified_log"]: "Cancelled by user.", **idle_controls}
                     return
 
                 if isinstance(result, PipelineFailure):
@@ -681,25 +696,33 @@ class AppUI:
                         self.components[
                             "unified_status"
                         ]: f"⚠️ Failure in {pipeline_func.__name__}: {result.status_message}",
+                        **idle_controls,
                     }
                     return
 
                 if isinstance(result, (ExtractionResult, PreAnalysisResult, PropagationResult, AnalysisResult)):
                     if success_callback:
-                        yield success_callback(result)
+                        out = success_callback(result)
+                        yield {**out, **idle_controls} if isinstance(out, dict) else out
+                    elif idle_controls:
+                        yield idle_controls
                     return
 
                 if isinstance(result, dict) and result.get("done"):
                     if success_callback:
-                        yield success_callback(result)
+                        out = success_callback(result)
+                        yield {**out, **idle_controls} if isinstance(out, dict) else out
+                    elif idle_controls:
+                        yield idle_controls
                     return
 
-            yield {self.components["unified_log"]: "❌ Pipeline failed unexpectedly."}
+            yield {self.components["unified_log"]: "❌ Pipeline failed unexpectedly.", **idle_controls}
         except Exception as e:
             self.app_logger.error(f"Pipeline execution failed: {e}", exc_info=True)
             yield {
                 self.components["unified_log"]: f"❌ **Error:** {e}",
                 self.components["unified_status"]: f"⚠️ Failure in {pipeline_func.__name__}",
+                **idle_controls,
             }
         finally:
             self.is_busy = False

@@ -125,15 +125,25 @@ class TestAppUIHandlers:
         assert new_state.analysis_metadata_path == "/test/metadata.db"
 
     def test_on_reset_filters(self, app_ui):
-        """Test on_reset_filters resets ApplicationState."""
+        """Test on_reset_filters resets ApplicationState, bounds, accordions, and pagination."""
         current_state = ApplicationState(smart_filter_enabled=True)
+        slider_q = MagicMock()
+        slider_q.label = "Quality Score (%)"
+        slider_y = MagicMock()
+        slider_y.label = "Yaw"
+        app_ui.components["metric_sliders"] = {"quality_score_min": slider_q, "yaw_min": slider_y}
+        app_ui.components["metric_accs"] = {"dedup": MagicMock(), "quality_score": MagicMock()}
 
-        # Note: on_reset_filters is decorated with @safe_ui_callback,
-        # but we can test the underlying logic if needed or the wrapped call
         updates = app_ui.filtering_handler.on_reset_filters(current_state)
 
-        new_state = updates[0]  # Returns a tuple
+        assert len(updates) == 1 + 2 + 5 + 2 + 3
+        new_state = updates[0]
         assert new_state.smart_filter_enabled is False
+        assert updates[1]["label"] == "Quality Score"
+        assert updates[1]["minimum"] == app_ui.config.filter_default_quality_score["min"]
+        assert updates[1]["maximum"] == app_ui.config.filter_default_quality_score["max"]
+        assert updates[-2] == "/ 1 pages"
+        assert updates[-1]["value"] == "1"
 
     def test_on_filters_changed_wrapper(self, app_ui, tmp_path):
         """Test on_filters_changed_wrapper uses ApplicationState data."""

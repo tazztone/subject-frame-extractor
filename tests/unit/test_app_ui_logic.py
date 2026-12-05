@@ -245,12 +245,68 @@ class TestAppUI:
         assert app_ui._toggle_pause() == "Pause"
         assert app_ui.pause_event.is_set()
 
-    def test_calculate_visual_diff_empty_frames(self, app_ui, app_state):
-        """Verify calculate_visual_diff returns None when all_frames_data is None."""
-        gallery = MagicMock()
-        gallery.selection = {"index": 0}
-        app_state.all_frames_data = None
-        assert app_ui.filtering_handler.calculate_visual_diff(gallery, app_state, "Fast (pHash)", 5, 0.9, 0.2) is None
+    def test_on_preset_changed_updates_state(self, app_ui, app_state):
+        """Verify on_preset_changed updates smart_filter_enabled in ApplicationState."""
+        res_on = app_ui.filtering_handler.on_preset_changed("Portrait/Selfie", app_state)
+        assert res_on[0].smart_filter_enabled is True
+        assert res_on[-1]["value"] is True
+
+        res_off = app_ui.filtering_handler.on_preset_changed("None", res_on[0])
+        assert res_off[0].smart_filter_enabled is False
+        assert res_off[-1]["value"] is False
+
+    def test_run_pipeline_control_lifecycle(self, app_ui):
+        """Verify _run_pipeline clears cancel_event, enables controls, and resets them on exit."""
+        from core.events import ExtractionEvent
+        from core.models import ExtractionResult, PipelineFailure
+
+        ev = ExtractionEvent(source_path="vid.mp4", method="all", max_resolution="1080", scene_detect=True)
+
+        # 1. Success path with pre-set cancel_event
+        app_ui.cancel_event.set()
+        app_ui.pause_event.clear()
+
+        def ok_pipeline(event, ctx):
+            assert not app_ui.cancel_event.is_set()
+            assert app_ui.pause_event.is_set()
+            yield ExtractionResult(unified_log="done", video_path="vid.mp4", output_dir="/tmp/out")
+
+        yields = list(
+            app_ui._run_pipeline(ok_pipeline, ev, MagicMock(), lambda r: {app_ui.components["unified_status"]: "OK"})
+        )
+        assert len(yields) == 2
+        assert yields[0][app_ui.components["cancel_button"]]["interactive"] is True
+        assert yields[0][app_ui.components["pause_button"]]["interactive"] is True
+        assert yields[1][app_ui.components["unified_status"]] == "OK"
+        assert yields[1][app_ui.components["cancel_button"]]["interactive"] is False
+        assert yields[1][app_ui.components["pause_button"]]["interactive"] is False
+        assert yields[1][app_ui.components["pause_button"]]["value"] == "Pause"
+
+        # 2. Failure path
+        def fail_pipeline(event, ctx):
+            yield PipelineFailure(error_message="boom", status_message="fail")
+
+        fail_yields = list(app_ui._run_pipeline(fail_pipeline, ev, MagicMock()))
+        assert fail_yields[-1][app_ui.components["cancel_button"]]["interactive"] is False
+        assert fail_yields[-1][app_ui.components["pause_button"]]["interactive"] is False
+
+        # 3. User cancel path
+        def cancel_pipeline(event, ctx):
+            app_ui.cancel_event.set()
+            yield {"progress": 1}
+
+        cancel_yields = list(app_ui._run_pipeline(cancel_pipeline, ev, MagicMock()))
+        assert cancel_yields[-1][app_ui.components["cancel_button"]]["interactive"] is False
+        assert cancel_yields[-1][app_ui.components["pause_button"]]["interactive"] is False
+
+        # 4. Exception path
+        def boom_pipeline(event, ctx):
+            raise RuntimeError("crash")
+            yield  # pragma: no cover
+
+        err_yields = list(app_ui._run_pipeline(boom_pipeline, ev, MagicMock()))
+        assert err_yields[-1][app_ui.components["cancel_button"]]["interactive"] is False
+        assert err_yields[-1][app_ui.components["pause_button"]]["interactive"] is False
 
     def test_scene_handler_update_gallery_layout(self, app_ui):
         """Verify gallery layout update writes self.config without requiring app_state.config."""

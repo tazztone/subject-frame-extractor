@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
 import gradio as gr
@@ -30,7 +29,7 @@ class FilteringHandler:
         self.thumbnail_manager = app.thumbnail_manager
 
     @safe_ui_callback("Preset Change")
-    def on_preset_changed(self, preset_name: str) -> list[Any]:
+    def on_preset_changed(self, preset_name: str, state: ApplicationState) -> list[Any]:
         """Updates filter sliders when a preset is selected."""
         is_preset_active = preset_name != "None" and preset_name in self.app.FILTER_PRESETS
         final_updates = []
@@ -44,32 +43,34 @@ class FilteringHandler:
                 default_key = "default_max" if key.endswith("_max") else "default_min"
                 val = getattr(self.config, f"filter_default_{metric_key}", {}).get(default_key, 0)
 
+            raw_label = getattr(self.app.components["metric_sliders"][key], "label", None)
             # If Preset, enable smart mode (0-100) except angles
             if is_preset_active and "yaw" not in key and "pitch" not in key:
-                final_updates.append(
-                    gr.update(
-                        minimum=0.0,
-                        maximum=100.0,
-                        step=1.0,
-                        value=val,
-                        label=f"{self.app.components['metric_sliders'][key].label.split('(')[0].strip()} (%)",
-                    )
-                )
+                upd_kwargs: dict[str, Any] = {
+                    "minimum": 0.0,
+                    "maximum": 100.0,
+                    "step": 1.0,
+                    "value": val,
+                }
+                if isinstance(raw_label, str):
+                    upd_kwargs["label"] = f"{raw_label.split('(')[0].strip()} (%)"
+                final_updates.append(gr.update(**upd_kwargs))
             elif "yaw" in key or "pitch" in key:
                 final_updates.append(gr.update(value=val))
             else:
                 f_def = getattr(self.config, f"filter_default_{re.sub(r'_(min|max)$', '', key)}", {})
-                final_updates.append(
-                    gr.update(
-                        minimum=f_def.get("min", 0),
-                        maximum=f_def.get("max", 100),
-                        step=f_def.get("step", 0.5),
-                        value=val,
-                        label=self.app.components["metric_sliders"][key].label.replace(" (%)", ""),
-                    )
-                )
+                upd_kwargs = {
+                    "minimum": f_def.get("min", 0),
+                    "maximum": f_def.get("max", 100),
+                    "step": f_def.get("step", 0.5),
+                    "value": val,
+                }
+                if isinstance(raw_label, str):
+                    upd_kwargs["label"] = raw_label.replace(" (%)", "")
+                final_updates.append(gr.update(**upd_kwargs))
 
-        return [gr.update()] + final_updates + [gr.update(value=is_preset_active)]
+        new_state = state.model_copy(update={"smart_filter_enabled": is_preset_active})
+        return [new_state] + final_updates + [gr.update(value=is_preset_active)]
 
     @safe_ui_callback("Filter Change")
     def on_filters_changed_wrapper(
@@ -151,9 +152,22 @@ class FilteringHandler:
         slider_updates = []
         for key in slider_keys:
             metric_key = re.sub(r"_(min|max)$", "", key)
+            f_def = getattr(self.config, f"filter_default_{metric_key}", {})
             default_key = "default_max" if key.endswith("_max") else "default_min"
-            val = getattr(self.config, f"filter_default_{metric_key}", {}).get(default_key, 0)
-            slider_updates.append(gr.update(value=val))
+            val = f_def.get(default_key, 0)
+            if "yaw" in key or "pitch" in key:
+                slider_updates.append(gr.update(value=val))
+            else:
+                raw_label = getattr(c["metric_sliders"][key], "label", None)
+                upd_kwargs: dict[str, Any] = {
+                    "minimum": f_def.get("min", 0),
+                    "maximum": f_def.get("max", 100),
+                    "step": f_def.get("step", 0.5),
+                    "value": val,
+                }
+                if isinstance(raw_label, str):
+                    upd_kwargs["label"] = raw_label.replace(" (%)", "")
+                slider_updates.append(gr.update(**upd_kwargs))
 
         acc_updates = []
         for key in sorted(c["metric_accs"].keys()):
@@ -167,7 +181,7 @@ class FilteringHandler:
             + slider_updates
             + [5, False, "Filters Reset.", gr.update(), "Fast (pHash)"]
             + acc_updates
-            + [False]
+            + [False, "/ 1 pages", gr.update(choices=["1"], value="1")]
         )
 
     @safe_ui_callback("Auto Thresholds")
@@ -489,6 +503,7 @@ class FilteringHandler:
         )
 
         # Reset Filters
+        sorted_accs = [c["metric_accs"][k] for k in sorted(c["metric_accs"].keys())]
         c["reset_filters_button"].click(
             self.on_reset_filters,
             [c["application_state"]],
@@ -501,92 +516,25 @@ class FilteringHandler:
                 c["results_gallery"],
                 c["dedup_method_input"],
             ]
-            + list(c["metric_accs"].values())
+            + sorted_accs
             + [c["smart_filter_checkbox"]]
             + [c["filter_total_pages_label"], c["filter_page_number_input"]],
-        )
+        ).then(self.on_filters_changed_wrapper, fast_filter_inputs, fast_filter_outputs)
 
         # Auto Threshold
+        sorted_auto_cbs = [c["metric_auto_threshold_cbs"][k] for k in sorted(c["metric_auto_threshold_cbs"].keys())]
         c["apply_auto_button"].click(
             lambda state, p, *cbs: self.on_auto_set_thresholds(state.per_metric_values, p, *cbs),
-            [c["application_state"], c["auto_pctl_input"]] + list(c["metric_auto_threshold_cbs"].values()),
+            [c["application_state"], c["auto_pctl_input"]] + sorted_auto_cbs,
             slider_comps,
         ).then(self.on_filters_changed_wrapper, fast_filter_inputs, fast_filter_outputs)
 
         # Preset
         c["filter_preset_dropdown"].change(
             self.on_preset_changed,
-            [c["filter_preset_dropdown"]],
-            [c["application_state"]]
-            + slider_comps
-            + [c["smart_filter_checkbox"]],  # Note: this is a bit broken as we need state to update
+            [c["filter_preset_dropdown"], c["application_state"]],
+            [c["application_state"]] + slider_comps + [c["smart_filter_checkbox"]],
         ).then(self.on_filters_changed_wrapper, fast_filter_inputs, fast_filter_outputs)
-
-        # Visual Diff
-        c["calculate_diff_button"].click(
-            self.calculate_visual_diff,
-            [
-                c["results_gallery"],
-                c["application_state"],
-                c["dedup_method_input"],
-                c["dedup_thresh_input"],
-                c["ssim_threshold_input"],
-                c["lpips_threshold_input"],
-            ],
-            [c["visual_diff_image"]],
-        ).then(lambda: gr.update(visible=True), None, c["visual_diff_image"])
-
-    @safe_ui_callback("Visual Diff")
-    def calculate_visual_diff(
-        self,
-        gallery: gr.Gallery,
-        state: ApplicationState,
-        dedup_method_ui: str,
-        dedup_thresh: int,
-        ssim_thresh: float,
-        lpips_thresh: float,
-    ) -> Optional[np.ndarray]:
-        """Computes a side-by-side comparison image for duplicate inspection."""
-        all_frames_data = state.all_frames_data
-        if not all_frames_data or not gallery or not gallery.selection:  # type: ignore
-            return None
-        dedup_method = self.app._map_dedup_method(dedup_method_ui)
-
-        selected_image_index = gallery.selection["index"]  # type: ignore
-        selected_frame_data = all_frames_data[selected_image_index]
-        duplicate_frame_data = None
-        import imagehash
-
-        for frame_data in all_frames_data:
-            if frame_data["filename"] == selected_frame_data["filename"]:
-                continue
-            if "pHash" in dedup_method:
-                hash1 = imagehash.hex_to_hash(selected_frame_data["phash"])
-                hash2 = imagehash.hex_to_hash(frame_data["phash"])
-                if hash1 - hash2 <= dedup_thresh:
-                    duplicate_frame_data = frame_data
-                    break
-
-        if duplicate_frame_data:
-            img1 = self.thumbnail_manager.get(
-                Path(self.config.downloads_dir)
-                / Path(selected_frame_data["filename"]).parent.name
-                / "thumbs"
-                / selected_frame_data["filename"]
-            )
-            img2 = self.thumbnail_manager.get(
-                Path(self.config.downloads_dir)
-                / Path(duplicate_frame_data["filename"]).parent.name
-                / "thumbs"
-                / duplicate_frame_data["filename"]
-            )
-            if img1 is not None and img2 is not None:
-                h, w, _ = img1.shape
-                comparison_image = np.zeros((h, w * 2, 3), dtype=np.uint8)
-                comparison_image[:, :w] = img1
-                comparison_image[:, w:] = img2
-                return comparison_image
-        return None
 
     def _prepare_export_event(
         self,
