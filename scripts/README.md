@@ -35,7 +35,6 @@ uv run playwright install --with-deps chromium
 
 | Script | Type | Purpose | Usage |
 | :--- | :--- | :--- | :--- |
-| [run_ux_audit.py](run_ux_audit.py) | Python | Runs the UX accessibility audit (Axe-core), layout diagnostics, and responsiveness checks. | `uv run python scripts/run_ux_audit.py` |
 | [verify_quality.py](verify_quality.py) | Python | Evaluates pipeline outputs (mask yield rates, face similarities, average NIQE metrics) and appends results to `tests/integration/HISTORY.csv`. | `uv run python scripts/verify_quality.py <output_directory>` |
 
 > [!NOTE]

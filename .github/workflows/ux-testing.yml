@@ -59,8 +59,7 @@ jobs:
 
       - name: Run UX Audit Suite
         run: |
-          # run_ux_audit.py handles starting mock_app.py and running UI tests
-          uv run python scripts/run_ux_audit.py ${{ github.event.inputs.update_baselines == 'true' && '--update-baselines' || '' }}
+          uv run pytest tests/ui/test_component_verification.py tests/ui/test_visual_regression.py tests/ui/test_app_flow.py -v --tb=short ${{ github.event.inputs.update_baselines == 'true' && '--update-baselines' || '' }}
 
       - name: Run Detailed Accessibility Audit
         run: |
@@ -83,5 +82,4 @@ jobs:
           path: |
             tests/ui/screenshots
             tests/ui/diffs
-            ux_reports/
           retention-days: 30

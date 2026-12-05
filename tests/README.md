@@ -11,7 +11,7 @@ This is the developer-facing source of truth for running and writing tests. Agen
 | **Unit** | `tests/unit/` | Fast tests for core logic. Function-level, heavily mocked. | `pytest` |
 | **Integration** | `tests/integration/` | Real backend pipeline tests with real PyTorch models. | `pytest` |
 | **UI (E2E)** | `tests/ui/` | Playwright automation against a mock-backed Gradio app. | `pytest + playwright` |
-| **UX Audit** | `scripts/run_ux_audit.py` | Accessibility (Axe), layout, and responsiveness checks. | `python` |
+| **UX Audit** | `tests/ui/test_component_verification.py` + `tests/ui/test_visual_regression.py` + `tests/ui/test_app_flow.py` | Accessibility (Axe), layout, and responsiveness checks. | `pytest` |
 | **GPU E2E** | `tests/integration/test_gpu_e2e.py` | Real inference on real hardware. | `pytest` (serial) |
 | **Accuracy** | `tests/integration/test_accuracy.py` | IoU and mask-stability checks for propagation. | `pytest` (`gpu_e2e`) |
 
@@ -58,7 +58,7 @@ uv run --no-sync pytest tests/regression/ -v
 2. **`ui-tests`** — runs after `test-and-lint`; 15-minute timeout, `PYTEST_WORKERS=4`, and uploads failure screenshots from `tests/results/failures/`.
 3. **`gpu-tests` (dry run)** — runs `pytest tests/integration/test_gpu_e2e.py -m gpu_e2e --no-cov` on a standard runner to confirm collection, imports, and skip logic without a GPU.
 
-`.github/workflows/ux-testing.yml` runs `scripts/run_ux_audit.py` and `tests/ui/test_accessibility.py` when `core/`, `ui/`, `tests/`, or `scripts/` change. It can refresh and upload visual baselines on manual dispatch.
+`.github/workflows/ux-testing.yml` runs the UX audit pytest files (`tests/ui/test_component_verification.py`, `tests/ui/test_visual_regression.py`, `tests/ui/test_app_flow.py`) and `tests/ui/test_accessibility.py` when `core/`, `ui/`, `tests/`, or `scripts/` change. It can refresh and upload visual baselines on manual dispatch.
 
 Pyright is configured in `pyproject.toml` for local use; CI currently runs Ruff, not Pyright.
 
