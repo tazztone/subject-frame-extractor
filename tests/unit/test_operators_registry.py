@@ -31,9 +31,13 @@ class MockOperator(Operator):
 
 @pytest.fixture(autouse=True)
 def clear_registry():
+    saved_operators = dict(OperatorRegistry._operators)
+    saved_initialized = set(OperatorRegistry._initialized)
     OperatorRegistry.clear()
     yield
     OperatorRegistry.clear()
+    OperatorRegistry._operators.update(saved_operators)
+    OperatorRegistry._initialized.update(saved_initialized)
 
 
 def test_registry_register_get():

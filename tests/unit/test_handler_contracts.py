@@ -63,25 +63,21 @@ def mock_app():
     return app
 
 
+def _find_dep(demo, component, trigger_name: str):
+    """Find dependency config and callable for a component trigger in Gradio demo."""
+    comp_id = component._id
+    dep_config = next(
+        d for d in demo.config["dependencies"] if any(t[0] == comp_id and t[1] == trigger_name for t in d["targets"])
+    )
+    return dep_config, demo.fns[dep_config["id"]].fn
+
+
 def test_pagination_contract(mock_app):
     """Verify that pagination handlers return exactly 4 values as wired."""
-    # Find dependencies for next_page_button.click
-    next_btn_id = mock_app.components["next_page_button"]._id
-
-    # In Gradio 6, introspection is via demo.config["dependencies"] and demo.fns
-    dep_config = next(
-        d
-        for d in mock_app.demo.config["dependencies"]
-        if any(t[0] == next_btn_id and t[1] == "click" for t in d["targets"])
-    )
+    dep_config, fn = _find_dep(mock_app.demo, mock_app.components["next_page_button"], "click")
 
     # Sanity check: verify wiring says 4 outputs
     assert len(dep_config["outputs"]) == 4
-
-    # Get the function object
-    dep_id = dep_config["id"]
-    fn_obj = mock_app.demo.fns[dep_id]
-    fn = fn_obj.fn
 
     # Inputs: [app_state, view, page_num]
     state = ApplicationState()
@@ -91,6 +87,67 @@ def test_pagination_contract(mock_app):
     assert isinstance(result, tuple)
     assert len(result) == 4
     assert isinstance(result[0], ApplicationState)
+
+
+def test_reset_filters_contract(mock_app):
+    """Verify reset_filters_button output arity and sorted accordion order."""
+    dep_config, fn = _find_dep(mock_app.demo, mock_app.components["reset_filters_button"], "click")
+
+    sorted_acc_ids = [
+        mock_app.components["metric_accs"][k]._id for k in sorted(mock_app.components["metric_accs"].keys())
+    ]
+    output_ids = dep_config["outputs"]
+    acc_positions = [output_ids.index(acc_id) for acc_id in sorted_acc_ids]
+    assert acc_positions == sorted(acc_positions)
+
+    result = fn(ApplicationState(smart_filter_enabled=True))
+    assert isinstance(result, tuple)
+    assert len(result) == len(output_ids)
+    assert isinstance(result[0], ApplicationState)
+    assert result[0].smart_filter_enabled is False
+
+
+def test_smart_filter_checkbox_contract(mock_app):
+    """Verify smart_filter_checkbox updates ApplicationState and matches output arity."""
+    dep_config, fn = _find_dep(mock_app.demo, mock_app.components["smart_filter_checkbox"], "change")
+
+    res_on = fn(ApplicationState(), True)
+    assert len(res_on) == len(dep_config["outputs"])
+    assert isinstance(res_on[0], ApplicationState)
+    assert res_on[0].smart_filter_enabled is True
+
+    res_off = fn(res_on[0], False)
+    assert len(res_off) == len(dep_config["outputs"])
+    assert res_off[0].smart_filter_enabled is False
+
+
+def test_filter_preset_dropdown_contract(mock_app):
+    """Verify filter_preset_dropdown updates smart_filter_enabled and matches output arity."""
+    dep_config, fn = _find_dep(mock_app.demo, mock_app.components["filter_preset_dropdown"], "change")
+
+    res_on = fn("Portrait/Selfie", ApplicationState())
+    assert len(res_on) == len(dep_config["outputs"])
+    assert isinstance(res_on[0], ApplicationState)
+    assert res_on[0].smart_filter_enabled is True
+
+    res_off = fn("None", res_on[0])
+    assert len(res_off) == len(dep_config["outputs"])
+    assert res_off[0].smart_filter_enabled is False
+
+
+def test_apply_auto_threshold_contract(mock_app):
+    """Verify apply_auto_button passes checkboxes in sorted key order and matches output arity."""
+    dep_config, fn = _find_dep(mock_app.demo, mock_app.components["apply_auto_button"], "click")
+
+    sorted_cb_ids = [
+        mock_app.components["metric_auto_threshold_cbs"][k]._id
+        for k in sorted(mock_app.components["metric_auto_threshold_cbs"].keys())
+    ]
+    assert dep_config["inputs"][2:] == sorted_cb_ids
+
+    state = ApplicationState(per_metric_values={"quality_score": [10.0, 50.0, 90.0]})
+    result = fn(state, 50, *([False] * len(sorted_cb_ids)))
+    assert len(result) == len(dep_config["outputs"])
 
 
 def test_pipeline_wrappers_yield_component_keys(mock_app):
