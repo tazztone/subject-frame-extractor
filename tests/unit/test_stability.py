@@ -1,7 +1,6 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
-from core.batch_manager import BatchManager, BatchStatus
 from core.config import Config
 from core.enums import SceneStatus
 from core.events import PreAnalysisEvent, PropagationEvent
@@ -12,43 +11,6 @@ class TestStability(unittest.TestCase):
     def setUp(self):
         self.config = Config()
         self.logger = MagicMock()
-
-    @patch("core.batch_manager.psutil.virtual_memory")
-    @patch("core.batch_manager.time.sleep")
-    def test_batch_manager_resource_aware_wait(self, mock_sleep, mock_ram):
-        # Mock low RAM
-        mock_ram.return_value.available = 100 * 1024 * 1024  # 100MB
-
-        bm = BatchManager(logger=self.logger, retry_delay=0.001, poll_interval=0.001)
-        bm.add_paths(["test.mp4"])
-
-        # We'll make it succeed after one sleep
-        def side_effect(seconds):
-            mock_ram.return_value.available = 4000 * 1024 * 1024  # 4GB
-            return None
-
-        mock_sleep.side_effect = side_effect
-
-        # Start processing
-        processor = MagicMock(return_value={"message": "Success", "output_path": "/out"})
-        bm.start_processing(processor)
-
-        # Wait for item to complete (max 5s)
-        import time
-
-        start_time = time.time()
-        while time.time() - start_time < 5:
-            with bm.lock:
-                if bm.queue and bm.queue[0].status == BatchStatus.COMPLETED:
-                    break
-            time.sleep(0.1)
-
-        with bm.lock:
-            item = bm.queue[0]
-            self.assertEqual(item.status, BatchStatus.COMPLETED)
-            self.assertEqual(item.output_path, "/out")
-
-        self.assertTrue(mock_sleep.called)
 
     @patch("time.sleep", side_effect=[StopIteration])
     @patch("core.system_health.psutil.virtual_memory")

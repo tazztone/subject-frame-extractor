@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import re
 import threading
-import time
 from pathlib import Path
 from queue import Queue
 from typing import Any, Callable, Dict, Generator, List, Optional, Tuple
@@ -12,14 +11,13 @@ import numpy as np
 import torch
 
 from core.application_state import ApplicationState
-from core.batch_manager import BatchItem, BatchManager
 from core.config import Config
 from core.enums import ANCHOR_STRATEGIES
-from core.events import ExportEvent, ExtractionEvent, FilterEvent, PreAnalysisEvent
+from core.events import ExportEvent, FilterEvent, PreAnalysisEvent
 from core.export import dry_run_export, export_kept_frames
 from core.logger import AppLogger
 from core.managers import ModelRegistry, ThumbnailManager
-from core.pipelines import AdvancedProgressTracker, execute_extraction
+from core.pipelines import AdvancedProgressTracker
 from core.system_health import MemoryWatchdog
 from core.utils import is_image_folder
 from ui.components.log_viewer import LogViewer
@@ -128,7 +126,6 @@ class AppUI:
         self.cancel_event = cancel_event
         self.thumbnail_manager = thumbnail_manager
         self.model_registry = model_registry
-        self.batch_manager = BatchManager()
         if getattr(config, "monitoring_memory_watchdog_enabled", False) is True:
             self.memory_watchdog = MemoryWatchdog(config, logger)
             self.memory_watchdog.start()
@@ -726,54 +723,6 @@ class AppUI:
             if generator and hasattr(generator, "close"):
                 generator.close()
 
-    @safe_ui_callback("Extraction")
-    @safe_ui_callback("Add to Queue")
-    def add_to_queue_handler(self, *args):
-        """Adds a job to the batch processing queue."""
-        # ... (keep existing logic)
-        return gr.update(value=self.batch_manager.get_status_list())
-
-    @safe_ui_callback("Clear Queue")
-    def clear_queue_handler(self):
-        """Clears all items from the batch queue."""
-        self.batch_manager.clear_all()
-        return gr.update(value=self.batch_manager.get_status_list())
-
-    def _batch_processor(self, item: BatchItem, progress_callback: Callable):
-        """Callback to process a single item in the batch queue."""
-        params = item.params.copy()
-        params["source_path"] = item.path
-        params["upload_video"] = None
-        event = ExtractionEvent.model_validate(params)
-        gen = execute_extraction(
-            event,
-            self.progress_queue,
-            self.batch_manager.stop_event,
-            self.logger,
-            self.config,
-            progress=progress_callback,
-        )
-        for update in gen:
-            result = update
-        if not result.get("done"):
-            raise RuntimeError(result.get("unified_log", "Unknown failure"))
-        return result
-
-    @safe_ui_callback("Start Batch")
-    def start_batch_wrapper(self, workers: float):
-        """Starts processing the batch queue with specified number of workers."""
-        self.batch_manager.start_processing(self._batch_processor, max_workers=int(workers))
-        while self.batch_manager.is_running:
-            yield self.batch_manager.get_status_list()
-            time.sleep(1.0)
-        yield self.batch_manager.get_status_list()
-
-    @safe_ui_callback("Stop Batch")
-    def stop_batch_handler(self):
-        """Stops the batch processing."""
-        self.batch_manager.stop_processing()
-        return "Stopping..."
-
     def _save_session_log(self, output_dir_str: str):
         """Helper to save logs to the result directory."""
         if output_dir_str:
@@ -915,17 +864,6 @@ class AppUI:
         )
 
         # Helper Handlers
-        c["add_to_queue_button"].click(
-            self.add_to_queue_handler,
-            inputs=self._get_inputs(self.ext_ui_map_keys),
-            outputs=[c["batch_queue_dataframe"]],
-        )
-        c["clear_queue_button"].click(self.clear_queue_handler, inputs=[], outputs=[c["batch_queue_dataframe"]])
-        c["start_batch_button"].click(
-            self.start_batch_wrapper, inputs=[c["batch_workers_slider"]], outputs=[c["batch_queue_dataframe"]]
-        )
-        c["stop_batch_button"].click(self.stop_batch_handler, inputs=[], outputs=[c["unified_log"]])
-
         c["find_people_button"].click(
             self.subject_handler.on_find_subjects_from_video,
             inputs=self.ana_input_components,
@@ -1021,43 +959,101 @@ class AppUI:
             c["dedup_method_input"],
             c["filter_page_number_input"],
         ] + slider_comps
-        fast_filter_outputs = [c["filter_status_text"], c["results_gallery"], c["filter_total_pages_label"], c["filter_page_number_input"]]
+        fast_filter_outputs = [
+            c["filter_status_text"],
+            c["results_gallery"],
+            c["filter_total_pages_label"],
+            c["filter_page_number_input"],
+        ]
 
-        def on_filter_next_page(state, gallery_view, sort_by, show_overlay, overlay_alpha, require_face_match, dedup_thresh, dedup_method_ui, current_page, *slider_values):
+        def on_filter_next_page(
+            state,
+            gallery_view,
+            sort_by,
+            show_overlay,
+            overlay_alpha,
+            require_face_match,
+            dedup_thresh,
+            dedup_method_ui,
+            current_page,
+            *slider_values,
+        ):
             try:
                 page = int(current_page) + 1
             except Exception:
                 page = 1
-            return self.filtering_handler.on_filters_changed_wrapper(state, gallery_view, sort_by, show_overlay, overlay_alpha, require_face_match, dedup_thresh, dedup_method_ui, str(page), *slider_values)
+            return self.filtering_handler.on_filters_changed_wrapper(
+                state,
+                gallery_view,
+                sort_by,
+                show_overlay,
+                overlay_alpha,
+                require_face_match,
+                dedup_thresh,
+                dedup_method_ui,
+                str(page),
+                *slider_values,
+            )
 
-        def on_filter_prev_page(state, gallery_view, sort_by, show_overlay, overlay_alpha, require_face_match, dedup_thresh, dedup_method_ui, current_page, *slider_values):
+        def on_filter_prev_page(
+            state,
+            gallery_view,
+            sort_by,
+            show_overlay,
+            overlay_alpha,
+            require_face_match,
+            dedup_thresh,
+            dedup_method_ui,
+            current_page,
+            *slider_values,
+        ):
             try:
                 page = max(1, int(current_page) - 1)
             except Exception:
                 page = 1
-            return self.filtering_handler.on_filters_changed_wrapper(state, gallery_view, sort_by, show_overlay, overlay_alpha, require_face_match, dedup_thresh, dedup_method_ui, str(page), *slider_values)
+            return self.filtering_handler.on_filters_changed_wrapper(
+                state,
+                gallery_view,
+                sort_by,
+                show_overlay,
+                overlay_alpha,
+                require_face_match,
+                dedup_thresh,
+                dedup_method_ui,
+                str(page),
+                *slider_values,
+            )
 
-        c["filter_next_page_button"].click(
-            on_filter_next_page,
-            fast_filter_inputs,
-            fast_filter_outputs
-        )
+        c["filter_next_page_button"].click(on_filter_next_page, fast_filter_inputs, fast_filter_outputs)
 
-        c["filter_prev_page_button"].click(
-            on_filter_prev_page,
-            fast_filter_inputs,
-            fast_filter_outputs
-        )
+        c["filter_prev_page_button"].click(on_filter_prev_page, fast_filter_inputs, fast_filter_outputs)
 
-        def on_filter_page_change(state, gallery_view, sort_by, show_overlay, overlay_alpha, require_face_match, dedup_thresh, dedup_method_ui, current_page, *slider_values):
-            return self.filtering_handler.on_filters_changed_wrapper(state, gallery_view, sort_by, show_overlay, overlay_alpha, require_face_match, dedup_thresh, dedup_method_ui, current_page, *slider_values)
+        def on_filter_page_change(
+            state,
+            gallery_view,
+            sort_by,
+            show_overlay,
+            overlay_alpha,
+            require_face_match,
+            dedup_thresh,
+            dedup_method_ui,
+            current_page,
+            *slider_values,
+        ):
+            return self.filtering_handler.on_filters_changed_wrapper(
+                state,
+                gallery_view,
+                sort_by,
+                show_overlay,
+                overlay_alpha,
+                require_face_match,
+                dedup_thresh,
+                dedup_method_ui,
+                current_page,
+                *slider_values,
+            )
 
-        c["filter_page_number_input"].change(
-            on_filter_page_change,
-            fast_filter_inputs,
-            fast_filter_outputs
-        )
-
+        c["filter_page_number_input"].change(on_filter_page_change, fast_filter_inputs, fast_filter_outputs)
 
         c["smart_filter_checkbox"].change(
             lambda state, e: (

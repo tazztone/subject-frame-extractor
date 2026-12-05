@@ -104,7 +104,6 @@ class TestAppUI:
 
     def test_init(self, app_ui):
         assert app_ui.cuda_available is False
-        assert app_ui.batch_manager is not None
 
     def test_preload_models(self, app_ui):
         with patch("threading.Thread") as mock_thread:

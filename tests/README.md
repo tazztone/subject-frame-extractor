@@ -21,7 +21,7 @@ This is the developer-facing source of truth for running and writing tests. Agen
 |------|---------|
 | `tests/integration/test_accuracy.py` | **Precision baseline.** Checks mask IoU against the seed box (IoU > 0.75) and per-frame mask area (> 0.5%). It expects `SAM3_repo/assets/videos/bedroom.mp4`; that asset is not checked in, so the test skips unless you supply it. |
 | `tests/integration/test_gpu_e2e.py` | Real inference smoke tests: model loading, bbox prompts, propagation, face analysis, extraction, analysis, and export. |
-| `tests/unit/test_stability.py` | `BatchManager` resource-aware scheduling, `MemoryWatchdog`, and propagation-event validation. |
+| `tests/unit/test_stability.py` | `MemoryWatchdog` and propagation-event validation. |
 | `tests/unit/test_concurrency.py` | Verifies that threaded work actually runs in parallel by comparing wall-clock time against a serial baseline. |
 | `tests/unit/test_cli_commands.py` | CLI orchestration with mocked pipelines and `_setup_runtime`. |
 

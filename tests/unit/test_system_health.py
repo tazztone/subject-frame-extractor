@@ -55,17 +55,14 @@ def test_generate_full_diagnostic_report():
     queue = MagicMock()
     cancel = MagicMock()
     tm = MagicMock()
-    # Mock simulate_pipeline to avoid recursion/heavy work
-    with (
-        patch("core.system_health.simulate_pipeline", return_value=["Pipeline: OK"]),
-        patch("shutil.which", return_value=None),
-    ):
+    with patch("shutil.which", return_value=None):
         from core.system_health import generate_full_diagnostic_report
 
         gen = generate_full_diagnostic_report(config, logger, queue, cancel, tm, False)
         report = next(gen)
         assert "--- System Diagnostics Report ---" in report
-        assert "Pipeline: OK" in report
+        assert "[SECTION 1: System & Environment]" in report
+        assert "[SECTION 3: Paths & Assets]" in report
 
 
 def test_check_environment_torch_exception():
@@ -81,56 +78,9 @@ def test_check_environment_torch_exception():
         assert any("PyTorch/CUDA Check: FAILED" in line for line in report)
 
 
-def test_simulate_pipeline_success(tmp_path):
-    config = MagicMock()
-    config.downloads_dir = str(tmp_path / "downloads")
-    config.default_tracker_model_name = "sam3"
-    logger = MagicMock()
-    queue = MagicMock()
-    cancel = MagicMock()
-    tm = MagicMock()
-
-    out_dir_path = tmp_path / "out"
-    out_dir_path.mkdir(parents=True, exist_ok=True)
-    out_dir = str(out_dir_path)
-
-    video_path_obj = tmp_path / "v.mp4"
-    video_path_obj.write_text("dummy")
-    video_path = str(video_path_obj)
-
-    # Mocking all execute_* functions in core.system_health
-    with (
-        patch(
-            "core.system_health.execute_extraction",
-            return_value=[
-                {"done": True, "extracted_frames_dir_state": out_dir, "extracted_video_path_state": video_path}
-            ],
-        ),
-        patch(
-            "core.system_health.execute_pre_analysis",
-            return_value=[{"done": True, "scenes": [{"shot_id": 1, "status": "included"}], "output_dir": out_dir}],
-        ),
-        patch("core.system_health.execute_propagation", return_value=[{"done": True, "output_dir": out_dir}]),
-        patch("core.system_health.execute_analysis", return_value=[{"done": True, "output_dir": out_dir}]),
-        patch("core.system_health.export_kept_frames", return_value="Export successful"),
-        patch("core.filtering.load_and_prep_filter_data", return_value=([{"f": 1}], {})),
-        patch("core.filtering.apply_all_filters_vectorized", return_value=([{"f": 1}], [], [], [])),
-        patch("shutil.rmtree"),
-        patch("pathlib.Path.mkdir"),
-        patch("pathlib.Path.exists", return_value=True),
-    ):
-        from core.system_health import simulate_pipeline
-
-        report = simulate_pipeline(config, logger, queue, cancel, tm, False)
-
-        # Verify that we got OK for all stages
-        stages_covered = [line for line in report if "Stage" in line and "OK" in line]
-        assert len(stages_covered) >= 5
-
-
 def test_memory_watchdog_start_enabled():
+
     from core.system_health import MemoryWatchdog
-    import threading
 
     config = MagicMock()
     config.monitoring_memory_watchdog_enabled = True

@@ -80,11 +80,6 @@ class TestImportSmoke:
 
         assert progress.AdvancedProgressTracker is not None
 
-    def test_import_core_batch_manager(self):
-        from core import batch_manager
-
-        assert batch_manager.BatchManager is not None
-
     def test_import_core_scene_utils(self):
         from core import scene_utils
 

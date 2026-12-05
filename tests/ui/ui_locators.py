@@ -25,7 +25,6 @@ class Selectors:
     # Extraction Tab (Source)
     SOURCE_INPUT = "#source_input textarea, #source_input input"
     START_EXTRACTION = "#start_extraction_button"
-    ADD_TO_QUEUE = "#add_to_queue_button"
     THUMB_MEGAPIXELS = "#thumb_megapixels_input"
     SESSION_INPUT = "#session_path_input textarea, #session_path_input input"
     LOAD_SESSION_BUTTON = "#load_session_button"
