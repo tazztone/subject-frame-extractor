@@ -1,140 +1,146 @@
-# Architecture Detail
+# Architecture
 
-**Analysis Date:** 2026-03-21
-**Deep Dive Refinement:** Added detailed data flow and resource management logic.
+Subject Frame Extractor turns raw video, image folders, and RAW photo libraries into curated, quality-scored frames. A Gradio application and a headless CLI share the same core pipelines. This document is the architecture source of truth. Update it when structure, contracts, or invariants change.
 
-## Core/UI Separation
+## System Overview
 
-The system follows a strict isolation pattern:
-- **UI (Gradio)**: Collects user parameters and displays results. It is prohibited from executing heavy logic directly.
-- **Core (Pipelines)**: Receives an `AnalysisParameters` object (Pydantic) and executes long-running tasks in background threads.
-
-- **Final Result**: Only the absolute final stage (Analysis) or the orchestrator itself should yield `done: True`.
-
----
-
-### Logging & Progress Delivery (Queue-First)
-
-To bypass Gradio's reactive refresh delays and prevent UI flickering, the system uses a **Queue-First Architecture**:
-1.  **Emission**: Pipelines call `AppLogger.info/error()`, which routes to `GradioQueueHandler.emit()`.
-2.  **Buffering**: Logs are placed into a thread-safe `collections.deque` via the `progress_queue`.
-3.  **Consumption**: The `ui/components/log_viewer.py` component uses a `gr.Timer(0.5)` to atomically drain the queue and render the updated log buffer.
-
-> [!WARNING]
-> **Deprecation**: Direct yields of `{self.app.components["unified_log"]: "Message"}` are deprecated as they are susceptible to being overwritten by the background refresh timer. Always use the logger for transient progress updates.
-
----
-
-### 1. Extraction Phase (`ExtractionPipeline`)
-- **Input**: Video file or Image folder.
-- **FFmpeg Integration**: Uses a complex filter chain (`scale`, `showinfo`) to extract frames.
-- **Frame Mapping**: Captures `pts_time` from FFmpeg stderr to create `frame_map.json`. This ensures that even with variable frame rates, the pipeline can accurately map extracted images back to original video timestamps.
-- **Optimization**: Automatically generates a `video_lowres.mp4` (360p) for SAM3. This avoids slow JPEG I/O during the propagation phase.
-
-### 2. Propagation Phase (`AnalysisPipeline` via `SubjectMasker`)
-- **Model**: SAM 3.1 (Segment Anything Model v3.1).
-- **Temporal Memory**: SAM3 uses a session-based approach where it tracks objects across frames.
-- **PVS vs. PCS Protocol**: The system strictly uses the **PVS (Promptable Visual Segmentation)** tracker path instead of the PCS (Semantic) path. This ensures tracking state persistence across frames and avoids the automatic `reset_state()` calls triggered by high-level BBox APIs.
-- **Coordinate System**: UI coordinates (pixels) are normalized to [0.0, 1.0] before being passed to the `SAM3Wrapper`.
-- **Output**: Binary masks stored as compressed `.png` or `.webp` files in the `masks/` directory.
-
-### 3. Pre-Analysis Phase (`execute_pre_analysis`)
-- **Seeding**: Automatically selects the "Best Frame" per scene based on quality metrics and face similarity.
-- **Subject Discovery**: Runs YOLO26 (80 COCO classes) or InsightFace to initialize tracking seeds.
-- **Resolution**: Resolves class names to IDs strictly at the `AnalysisParameters.from_ui` boundary to maintain core simplicity.
-
-### 4. Analysis Phase (`AnalysisPipeline` via `Operators`)
-- **Metric Loop**: Parallel execution of "Operators" (Action/Quality metrics).
-- **Batch Pre-loading**: To minimize disk I/O and decoding overhead, the pipeline pre-loads all images and masks for a batch before entering the multi-threaded processing loop.
-- **Concurrency**: Uses `ThreadPoolExecutor` with a pool size limited by `analysis_default_workers`. Locking is applied surgically to non-thread-safe libraries (e.g., InsightFace) to maximize parallel throughput.
-- **Persistence**: Final metrics are flushed to a SQLite `metadata.db` for fast filtering and export.
-
-### 5. Filtering & Export Phase (`core/export.py`)
-- **Refinement**: Applies vectorized thresholds and deduplication (pHash/LPIPS) to selection.
-- **Rendering**: Final high-res extraction via FFmpeg and sidecar generation (XMP, JSON, CSV).
-
-## Resource Management & Stability
-
-### Thread-Safe Model Loading (`ModelRegistry`)
-Large ML models (SAM3, InsightFace) are managed by a central registry:
-- **Initialize Once, Share Everywhere**: The `execute_analysis_orchestrator` initializes required models once at the start of a run and passes the loaded instances to all sub-pipelines (Pre-Analysis, Propagation, Analysis). This eliminates redundant model loading and reduces total latency by ~30s.
-- **Lazy Loading**: Models are only loaded into VRAM when first requested.
-- **Locking**: Uses a reentrant `RLock` for the registry state and individual `threading.Lock` per model to prevent race conditions during initialization.
-- **Path Safety**: The registry strictly validates `models_path`. If `models_path` is `None` (common in misconfigured environments), it logs an error and returns `None` instead of crashing with a `Path` instantiation error.
-- **OOM Recovery**: If a `RuntimeError` with "out of memory" is caught during initialization, the registry automatically clears the CUDA cache and retries the load on the CPU.
-
-### Image Caching (`ThumbnailManager`)
-- **Pattern**: Least Recently Used (LRU) cache.
-- **Cleanup**: Triggers eviction when the cache exceeds `cache_size * cache_cleanup_threshold` (default 90%).
-
-## Data Flow Contract
-
-| Artifact | Producer | Consumer | Purpose |
-|----------|----------|-----------|---------|
-| `AnalysisParameters` | UI | All Pipelines | Configuration and user intent (resolves class names to IDs). |
-| `PreAnalysisResult` | Pre-Analysis | UI Handler | **Typed Result**: Best frame seeds, face embeddings, and detection counts. |
-| `frame_map.json` | Extraction | Analysis, UI | Maps file index to original video frame index. |
-| `scenes.json` | Extraction | Analysis, UI | Defines shot boundaries and status (`pending`, `included`). |
-| `metadata.db` | Analysis | UI, Export | Queryable frame quality and metadata. |
-| `mask_metadata.json` | Analysis | Pipeline | Mapping frame indices to mask file paths and metrics. |
-| `video_lowres.mp4`| Extraction | SAM3 | High-speed frame source for mask propagation. |
-| `run_config.json` | Core | Core | Persistent storage of session parameters. |
-| `run_fingerprint.json`| Core | Core | Enables hash-based skipping of already processed videos. |
-
-## Directory Responsibilities
-
-- **`app.py`**: The main entry point. Assembles the Gradio interface and manages layout.
-- **`core/`**: Business logic and heavy lifting (Pipelines, Managers, Models, Database).
-- **`ui/`**: Modular UI components and gallery generation logic.
-- **`SAM3_repo/`**: **Read-only** official SAM3 submodule.
-- **`tests/`**: Comprehensive test suite (Unit, Integration, E2E).
-
----
-
-## Extensibility: Adding New Quality Metrics (Operators)
-
-The system uses an **auto-discovery** plugin pattern for quality metrics. You can add new analysis logic by creating a file in `core/operators/` and registering your class.
-
-### Implementation Checklist
-
-1. **Create the File**: Add a Python file in `core/operators/` (e.g., `exposure.py`).
-2. **Implement the Protocol**: Implementation must include a `config` property and an `execute(ctx)` method.
-3. **Register**: Use the `@register_operator` decorator.
-4. **Context Access**: Use `ctx.image_rgb`, `ctx.mask`, `ctx.config`, and `ctx.params` (e.g., face landmarks).
-
-### Quick Start (Copy-Paste Template)
-
-```python
-from core.operators import Operator, OperatorConfig, OperatorContext, OperatorResult
-from core.operators import register_operator
-
-@register_operator
-class MyMetricOperator:
-    @property
-    def config(self) -> OperatorConfig:
-        return OperatorConfig(
-            name="my_metric",
-            display_name="My Custom Metric",
-            category="quality",
-            description="Measures something amazing.",
-            min_value=0.0,
-            max_value=100.0,
-        )
-
-    def execute(self, ctx: OperatorContext) -> OperatorResult:
-        # Access image as numpy array (RGB)
-        image = ctx.image_rgb
-
-        # Compute your score (simulated here)
-        score = 85.0
-
-        return OperatorResult(metrics={"my_metric_score": score})
+```text
+Video / image folder / YouTube URL
+  → Extraction       thumbs/, scenes.json, frame_map.json, video_lowres.mp4
+  → Pre-Analysis     scene_seeds.json
+  → Propagation      masks/, mask_metadata.json
+  → Analysis         metadata.db
+  → Filtering        kept and rejected frames
+  → Export           crops, metadata.json/csv, XMP sidecars
 ```
 
-### Advanced: Heavy Models
-If your operator requires a heavy model (neural net), implement `initialize(self, config)` to load it once and `cleanup(self)` to release it.
+- `app.py` builds the Gradio UI: Source, Subject, Scenes, Metrics, and Export tabs.
+- `cli.py` exposes `extract`, `analyze`, `full`, `status`, and `filter`.
+- `core/` is headless.
 
+## Stack
 
----
+| Layer | Technology |
+|---|---|
+| Runtime | Python 3.10–3.12, PyTorch with CUDA |
+| UI | Gradio 6.x |
+| Config | Pydantic v2 and pydantic-settings; `.env` and `APP_*` environment variables |
+| Segmentation and tracking | SAM 3.1, vendored in `sam3_vendored/` |
+| Subject detection | YOLO26 ONNX and YOLO12l-Seg, 80 COCO classes, onnxruntime-gpu |
+| Face analysis | InsightFace `buffalo_l`, MediaPipe landmarks |
+| Quality | NIQE, Laplacian sharpness, entropy, pHash, LPIPS |
+| Media | FFmpeg, OpenCV, yt-dlp, ExifTool |
+| Data | SQLite in WAL mode, JSON artifacts |
+| Tooling | uv, pytest, Playwright, Ruff, Pyright |
 
-*Refined architecture: 2026-04-04 (SAM 3.1 Migration)*
+## Repository Map
+
+```text
+app.py, cli.py                  UI and CLI entry points
+core/
+  pipelines.py                  stage orchestration; yields typed results
+  managers/                     ModelRegistry, SAM3Wrapper, extraction, analysis,
+                                subject detector, face, media session, thumbnails
+  operators/                    auto-discovered quality metric plugins
+  scene_utils/                  seeding, mask propagation, scene detection, FFmpeg
+  config.py                     Pydantic settings
+  events.py, models.py          UI events and data contracts
+  database.py, db_schema.py     SQLite metadata and migrations
+  filtering.py, export.py       vectorized selection, cropping, sidecars
+  application_state.py          serializable UI state
+  photo_utils.py, xmp_writer.py RAW preview ingest and XMP sidecars
+ui/
+  app_ui.py                     layout, event handlers, _run_pipeline
+  tabs/, handlers/, components/ feature tabs, event logic, LogViewer
+  decorators.py                 safe_ui_callback
+tests/                          unit, integration, ui, regression
+sam3_vendored/                  vendored SAM 3.1; treat as read-only
+```
+
+## Pipeline Stages
+
+| Stage | Entry point | Work | Writes |
+|---|---|---|---|
+| Extraction | `execute_extraction` | FFmpeg extraction with scene detection, or folder/RAW ingest | `thumbs/`, `scenes.json`, `frame_map.json`, `video_lowres.mp4`, `run_fingerprint.json`; folder ingest also writes `source_map.json` |
+| Pre-Analysis | `execute_pre_analysis` | Selects a seed frame per scene by face, text, YOLO, or automatic strategy | `scene_seeds.json`, `run_config.json` |
+| Propagation | `execute_propagation` | Propagates masks from seeds with SAM 3.1; skipped for image folders | `masks/`, `mask_metadata.json` |
+| Analysis | `execute_analysis` | Runs operators per frame in a thread pool | `metadata.db` |
+| Filter and Export | `filtering.py`, `export.py` | Applies thresholds and deduplication, renders crops, writes sidecars | `exported_<timestamp>/`, `metadata.json`, `metadata.csv`, XMP |
+
+`execute_analysis_orchestrator` chains pre-analysis, propagation, and analysis. `execute_full_pipeline` chains extraction into that flow. Pipelines stream progress and finish with a typed result; `_run_pipeline` stops at the first one.
+
+## Data Contracts
+
+| Artifact | Purpose |
+|---|---|
+| `AnalysisParameters` | Normalized run configuration. `from_ui` resolves COCO class names to IDs. |
+| `PreAnalysisResult` | Typed pre-analysis hand-off: scenes plus UI update payloads. |
+| `frame_map.json` | Lists extracted source-frame indices; sorted order maps them to filenames. |
+| `scenes.json` | Shot boundaries as `[start, end]` pairs. |
+| `scene_seeds.json` | Seed frame, prompt, metrics, and status per scene. |
+| `mask_metadata.json` | Per-frame mask path and mask metrics. |
+| `metadata.db` | Per-frame quality metrics, indexed for filtering. |
+| `run_config.json` | Exact run parameters for reload and resume. |
+| `run_fingerprint.json` | Input and settings hash for skip-if-unchanged logic. |
+| `video_lowres.mp4` | Low-resolution proxy used during propagation. |
+
+## Concurrency and Resources
+
+- `_run_pipeline` wraps pipelines as generators, streams typed results to Gradio, and keeps the UI responsive.
+- Logging is queue-first: `AppLogger` → `GradioQueueHandler` → `progress_queue`; `LogViewer` drains it on a 0.5 s timer. Do not yield transient progress directly to `unified_log`.
+- `ModelRegistry` loads lazily, shares models across stages, uses a registry `RLock` plus per-model locks, clears caches on OOM, and falls back to CPU when tracker initialization fails.
+- `ThumbnailManager` is an LRU cache bounded by item count and bytes.
+- `AnalysisPipeline` pre-loads image and mask batches, then uses `ThreadPoolExecutor`. InsightFace calls are serialized by a processing lock; other operators run in parallel.
+- SAM 3.1 keeps temporal state in VRAM. Run GPU integration tests serially; parallel workers that load models cause out-of-memory failures.
+
+## Integrations
+
+| Integration | Role |
+|---|---|
+| SAM 3.1 | Segmentation and video propagation through `SAM3Wrapper`, which resolves a local checkpoint in `models/`. |
+| YOLO26 / YOLO12l-Seg | Subject detection and masks from ONNX models. |
+| InsightFace | Face embeddings and similarity with `buffalo_l`. |
+| MediaPipe | Face landmarks, eyes-open, and pose. |
+| Hugging Face Hub | Model downloads; set `APP_HUGGINGFACE_TOKEN` when needed. |
+| FFmpeg | Extraction, proxy creation, cropping, export, and `showinfo` timing. |
+| yt-dlp | YouTube ingest into `downloads/`. |
+| ExifTool | RAW preview extraction without demosaicing. |
+| SQLite | Metadata storage. |
+
+SAM 3.1 prompts use normalized `[0, 1]` boxes (`[x/w, y/h, bw/w, bh/h]`) with `bounding_box_labels=[1]`. The wrapper routes prompts through the PVS tracker path and sets `hotstart_delay=0` and `masklet_confirmation_enable=False` so the first seed produces a mask.
+
+## Invariants
+
+- `core/` must never import from `ui/`.
+- Event methods in `app_ui.py` must be wrapped in `@safe_ui_callback`. Keep its generator branch (`yield from`), or streaming pipelines lose error handling.
+- Reactive state that drives Gradio `.change()` listeners starts as `None`, never `[]` or `0`. An empty successful load sets `[]`, which stops the loop.
+- Multi-component updates return a dict keyed by component; use `gr.update(...)` for values and visibility.
+- Complex emoji constants use explicit Unicode escapes in every layer. The same bytes must appear in `config.py`, the UI, and backend comparisons.
+- Pydantic events use `validate_assignment=True`, strip whitespace, and enforce cross-field rules with `model_validator`.
+- Log lines carry level tags (`[INFO]`, `[ERROR]`, `[DEBUG]`, `[SUCCESS]`, `[WARNING]`); `GradioQueueHandler` adds them.
+- SAM 3.1 prompts follow the protocol in Integrations. Never pass pixel coordinates.
+- Do not use `@lru_cache` on functions that take `Config`; `Config` is unhashable.
+- Operators register with `@register_operator`. Filtering discovers their `filter_definitions`; operators without them produce no filter.
+- Type hints are mandatory. Docstrings are Google style.
+
+## Extending
+
+- **Operator**: implement `config` and `execute(ctx)` in `core/operators/`, add `@register_operator`, and expose `filter_definitions` if the metric is filterable. See `docs/examples/operators/pixel_count.py`.
+- **Pipeline stage**: return a typed Pydantic result, yield progress, and update the orchestrator.
+- **UI control**: update the event model, tab builder, and handler signature together. Gradio fails silently when input and output counts drift.
+
+## Risks and Known Issues
+
+- **VRAM**: SAM 3.1 needs roughly 8 GB for high-resolution video. Long videos and multiple objects increase pressure; CPU fallback is much slower.
+- **Gradio state**: state must be returned from every handler that changes it, or the UI goes stale.
+- **Mask integrity**: masks are files referenced by `metadata.db`. Deleting `masks/` manually leaves the database inconsistent.
+- **SAM 3.1 session state**: high-level bbox APIs can reset the session and drop other objects. Use `SAM3Wrapper`.
+- **Legacy path**: full-frame JPEG propagation remains a fallback and is I/O bound; `video_lowres.mp4` is the fast path.
+
+## Further Reading
+
+- `README.md`: install, quick start, CLI, configuration.
+- `AGENTS.md`: agent rules and test commands.
+- `tests/README.md`: testing strategy, mocks, Playwright patterns.
+- `scripts/README.md`: runners and audit scripts.
+- `CHANGELOG.md`: release history.
