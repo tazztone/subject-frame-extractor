@@ -43,7 +43,7 @@ Run everything through `uv` so the correct environment is used.
 Regression tests have no dedicated runner:
 
 ```bash
-uv run --no-sync pytest tests/regression/ -v
+uv run --no-sync pytest tests/regression/ --no-cov -v
 ```
 
 > [!CAUTION]
@@ -131,7 +131,7 @@ Drive the UI through `tests/ui/app_driver.py::AppDriver`, not raw locators. The 
 
 ```bash
 # Update baselines serially
-uv run pytest -n 0 --update-baselines tests/ui/test_visual_regression.py
+uv run pytest -n 0 --no-cov --update-baselines tests/ui/test_visual_regression.py
 ```
 
 Always use `-n 0` for updates; parallel writes race.
@@ -175,7 +175,7 @@ See `tests/unit/test_concurrency.py`.
 `pyproject.toml` sets `-m 'not integration and not gpu_e2e and not audit and not slow'` by default. Include the marker explicitly:
 
 ```bash
-uv run pytest tests/integration/test_gpu_e2e.py -m "gpu_e2e"
+uv run pytest tests/integration/test_gpu_e2e.py -m "gpu_e2e" --no-cov
 ```
 
 ### Mocks Stay Enabled in Integration Runs
@@ -184,7 +184,7 @@ The global mock system disables only when `PYTEST_INTEGRATION_MODE=true` is expo
 
 ```bash
 export PYTEST_INTEGRATION_MODE=true
-uv run pytest tests/integration/ -m "integration"
+uv run pytest tests/integration/ -m "integration" --no-cov
 ```
 
 ### Bulk-Run Mock Pollution

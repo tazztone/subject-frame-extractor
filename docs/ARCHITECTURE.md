@@ -118,7 +118,7 @@ SAM 3.1 prompts use normalized `[0, 1]` boxes (`[x/w, y/h, bw/w, bh/h]`) with `b
 - Complex emoji constants use explicit Unicode escapes in every layer. The same bytes must appear in `config.py`, the UI, and backend comparisons.
 - Pydantic events use `validate_assignment=True`, strip whitespace, and enforce cross-field rules with `model_validator`.
 - Log lines carry level tags (`[INFO]`, `[ERROR]`, `[DEBUG]`, `[SUCCESS]`, `[WARNING]`); `GradioQueueHandler` adds them.
-- SAM 3.1 prompts follow the protocol in Integrations. Never pass pixel coordinates.
+- SAM 3.1 callers pass pixel `bbox_xywh` to `SAM3Wrapper.add_bbox_prompt`, which normalizes to `[0, 1]` for raw SAM 3.1 predictor requests. Never pass pre-normalized coordinates to `SAM3Wrapper`.
 - Do not use `@lru_cache` on functions that take `Config`; `Config` is unhashable.
 - Operators register with `@register_operator`. Filtering discovers their `filter_definitions`; operators without them produce no filter.
 - Type hints are mandatory. Docstrings are Google style.

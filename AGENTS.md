@@ -7,8 +7,8 @@
 - UI/Playwright tests: `bash scripts/linux_test_ui.sh`
 - Integration tests: `bash scripts/linux_test_integration.sh`
 - SAM3 tests: `bash scripts/linux_test_sam3.sh`
-- Regression tests: `uv run --no-sync pytest tests/regression/ -v`
-- Update visual baselines (serial only): `uv run pytest -n 0 --update-baselines tests/ui/test_visual_regression.py`
+- Regression tests: `uv run --no-sync pytest tests/regression/ --no-cov -v`
+- Update visual baselines (serial only): `uv run pytest -n 0 --no-cov --update-baselines tests/ui/test_visual_regression.py`
 - Full testing strategy and mocking rules: `tests/README.md`
 
 ## Active Rules

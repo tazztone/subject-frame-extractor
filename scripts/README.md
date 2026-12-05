@@ -15,7 +15,7 @@ This directory contains test runners and quality auditing.
 Regression tests have no dedicated script; run them directly:
 
 ```bash
-uv run --no-sync pytest tests/regression/ -v
+uv run --no-sync pytest tests/regression/ --no-cov -v
 ```
 
 ---
