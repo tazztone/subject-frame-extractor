@@ -33,6 +33,9 @@ jobs:
       - name: Run Ruff
         run: uv run ruff check core/ ui/ tests/
 
+      - name: Run Pyright
+        run: uv run pyright
+
       - name: Run unit tests with pytest
         run: uv run pytest tests/unit/ --cov=core --cov-report=xml --cov-report=term-missing
 

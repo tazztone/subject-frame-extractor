@@ -1,5 +1,4 @@
 import numpy as np
-import pytest
 
 from core.operators.base import (
     FilterDefinition,
@@ -107,11 +106,7 @@ def test_operator_result_with_error():
 
 
 def test_operator_result_custom():
-    result = OperatorResult(
-        metrics={"score": 0.95},
-        data={"label": "good"},
-        warnings=["A minor issue occurred"]
-    )
+    result = OperatorResult(metrics={"score": 0.95}, data={"label": "good"}, warnings=["A minor issue occurred"])
     assert result.metrics == {"score": 0.95}
     assert result.data == {"label": "good"}
     assert result.error is None
@@ -120,11 +115,7 @@ def test_operator_result_custom():
 
 
 def test_filter_definition_defaults():
-    filter_def = FilterDefinition(
-        key="test_filter",
-        filter_type="range",
-        metadata_path=("metrics", "test_filter")
-    )
+    filter_def = FilterDefinition(key="test_filter", filter_type="range", metadata_path=("metrics", "test_filter"))
     assert filter_def.key == "test_filter"
     assert filter_def.filter_type == "range"
     assert filter_def.metadata_path == ("metrics", "test_filter")
@@ -150,7 +141,7 @@ def test_filter_definition_custom():
         reason_high="Too high",
         reason_range="Out of range",
         reason_missing="Missing",
-        histogram_range=(-10.0, 10.0)
+        histogram_range=(-10.0, 10.0),
     )
     assert filter_def.default_min == 0.0
     assert filter_def.default_max == 50.0

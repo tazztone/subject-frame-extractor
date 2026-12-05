@@ -171,7 +171,7 @@ def _crop_exported_frames(
     padding_factor = 1.0 + (crop_padding / 100.0)
 
     for frame_meta in kept_frames:
-        if cancel_event.is_set():
+        if cancel_event and cancel_event.is_set():
             break
         try:
             filename = frame_meta["filename"]

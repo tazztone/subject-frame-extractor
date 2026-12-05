@@ -55,6 +55,7 @@ def test_write_xmp_sidecar_fail(tmp_path):
 
 from unittest.mock import patch
 
+
 def test_write_xmp_sidecar_atomic_replace_fail(tmp_path):
     """Test handling of failure during atomic replace and cleanup."""
     source_path = tmp_path / "test_replace_fail.jpg"

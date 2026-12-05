@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from core.operators import OperatorConfig, OperatorContext, OperatorResult, register_operator
+from core.operators import FilterDefinition, OperatorConfig, OperatorContext, OperatorResult, register_operator
 
 
 @register_operator
@@ -15,6 +15,10 @@ class PixelCountOperator:
             category="debug",
             default_enabled=False,  # Not for production
         )
+
+    @property
+    def filter_definitions(self) -> list[FilterDefinition]:
+        return []
 
     def execute(self, ctx: OperatorContext) -> OperatorResult:
         # Sum across channels to find non-black pixels

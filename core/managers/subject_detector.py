@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, List, Optional, cast
 
 import cv2
 import numpy as np
@@ -63,7 +63,9 @@ class SubjectDetector:
         # We look at the second dimension of the first output
         self.total_dims = output_shape[1]
 
-        self.logger.debug(
+        log_with_component(
+            self.logger,
+            "debug",
             f"Detector mode: {'Segmentation' if self.is_seg else 'Detection only'} | "
             f"Input: {inputs.shape} | Output: {output_shape}",
             component="person_detector",
@@ -90,7 +92,7 @@ class SubjectDetector:
 
         # 2. Inference
         input_name = self.session.get_inputs()[0].name
-        outputs = self.session.run(None, {input_name: blob})
+        outputs = cast(list[np.ndarray], self.session.run(None, {input_name: blob}))
         self.logger.debug(f"YOLO raw predictions: {len(outputs[0][0].T)} candidates.")
 
         # 3. Postprocess

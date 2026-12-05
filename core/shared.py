@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import base64
 import logging
+from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional, Sequence, Tuple, Union
 
-import numpy as np
 from PIL import Image
 
 from core.enums import SceneStatus
@@ -52,7 +52,7 @@ def _get_badge_params(status: Union[bool, str, "SceneStatus"], config: Optional[
     # Normalize status
     if isinstance(status, bool):
         status_str = "excluded" if status else "included"
-    elif hasattr(status, "value"):
+    elif isinstance(status, Enum):
         status_str = str(status.value).lower()
     else:
         status_str = str(status).lower()
@@ -179,7 +179,7 @@ def build_scene_gallery_items(
     page_num: int = 1,
     page_size: int = 20,
     config: Optional["Config"] = None,
-) -> Tuple[List[Tuple], List[int], int]:
+) -> Tuple[List[Tuple[str, str]], List[int], int]:
     """
     Build gallery items for scene display.
 
@@ -199,7 +199,7 @@ def build_scene_gallery_items(
     """
     from core.models import Scene as SceneModel
 
-    items: List[Tuple[Optional[np.ndarray], str]] = []
+    items: List[Tuple[str, str]] = []
     index_map: List[int] = []
 
     if not scenes or not output_dir:

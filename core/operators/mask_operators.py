@@ -15,6 +15,10 @@ class PhashOperator:
             description="Computes a perceptual hash for deduplication.",
         )
 
+    @property
+    def filter_definitions(self) -> list[FilterDefinition]:
+        return []
+
     def execute(self, ctx: OperatorContext) -> OperatorResult:
         try:
             import imagehash

@@ -1,9 +1,7 @@
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import cv2
 import numpy as np
-
-from unittest.mock import MagicMock
 
 from core.face_clustering import cluster_faces, get_cluster_representative, scan_faces_in_session
 
@@ -139,7 +137,7 @@ def test_scan_faces_in_session_cancelled(mock_create_frame_map):
 
 @patch("core.io_utils.create_frame_map")
 def test_scan_faces_in_session_skip_pre_sample(mock_create_frame_map):
-    mock_create_frame_map.return_value = {1: "thumb1.jpg"} # pre_sample_nth is 2
+    mock_create_frame_map.return_value = {1: "thumb1.jpg"}  # pre_sample_nth is 2
     context = MagicMock()
     face_analyzer = MagicMock()
     context.model_registry.get_analysis_models.return_value = {"face_analyzer": face_analyzer}

@@ -72,6 +72,7 @@ def test_run_pipeline_close_generator():
     _run_pipeline(mock_gen_obj, "TestStage")
     assert mock_gen_obj.close.called
 
+
 def test_run_pipeline_click_exception():
     def mock_gen():
         yield {"unified_log": "Stage 1", "done": False}

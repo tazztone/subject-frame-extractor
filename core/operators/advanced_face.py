@@ -71,6 +71,10 @@ class FaceProminenceOperator:
             requires_face=True,
         )
 
+    @property
+    def filter_definitions(self) -> list[FilterDefinition]:
+        return []
+
     def execute(self, ctx: OperatorContext) -> OperatorResult:
         # Re-use FaceSimilarity detections if they exist in shared_data
         # Actually, let's just use the analyzer again or cache results.

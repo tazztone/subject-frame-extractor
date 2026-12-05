@@ -117,7 +117,7 @@ class FilteringHandler:
 
         result = on_filters_changed(
             FilterEvent(
-                all_frames_data=all_frames_data,
+                all_frames_data=all_frames_data or [],
                 per_metric_values=per_metric_values,
                 output_dir=output_dir,
                 gallery_view=gallery_view,
@@ -129,9 +129,6 @@ class FilteringHandler:
                 slider_values=slider_values_dict,
                 dedup_method=dedup_method,
                 page=page_num,
-                page_size=self.config.filter_gallery_page_size
-                if hasattr(self.config, "filter_gallery_page_size")
-                else 500,
             ),
             self.thumbnail_manager,
             self.config,

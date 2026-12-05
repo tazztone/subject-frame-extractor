@@ -90,18 +90,15 @@ def _extract_metric_arrays(all_frames_data: List[Dict[str, Any]], config: "Confi
 
     defs = OperatorRegistry.get_all_filter_definitions(config)
 
-    metric_arrays = {d.key: [] for d in defs}
+    raw_arrays: Dict[str, List[Any]] = {d.key: [] for d in defs}
     paths = [(d.key, d.metadata_path) for d in defs]
 
     for f in all_frames_data:
         for k, path in paths:
             v = _get_nested_value(f, path)
-            metric_arrays[k].append(v if v is not None else np.nan)
+            raw_arrays[k].append(v if v is not None else np.nan)
 
-    for d in defs:
-        metric_arrays[d.key] = np.array(metric_arrays[d.key], dtype=np.float32)
-
-    return metric_arrays
+    return {d.key: np.array(raw_arrays[d.key], dtype=np.float32) for d in defs}
 
 
 def _apply_metric_filters(

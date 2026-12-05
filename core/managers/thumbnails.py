@@ -1,6 +1,6 @@
 from collections import OrderedDict
 from pathlib import Path
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Optional, Union
 
 import numpy as np
 from PIL import Image
@@ -25,7 +25,7 @@ class ThumbnailManager:
             f"ThumbnailManager initialized: max_count={self.max_count}, max_memory={self.max_bytes / (1024 * 1024):.1f}MB"
         )
 
-    def get(self, thumb_path: Path) -> Optional[np.ndarray]:
+    def get(self, thumb_path: Union[str, Path]) -> Optional[np.ndarray]:
         """Retrieves a thumbnail from cache or loads it from disk."""
         if not isinstance(thumb_path, Path):
             thumb_path = Path(thumb_path)

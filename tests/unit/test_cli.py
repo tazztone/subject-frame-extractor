@@ -360,7 +360,10 @@ def test_cli_group_exists(runner):
     assert result.exit_code == 0
     assert "Subject Frame Extractor CLI." in result.output
 
+
 import runpy
+
+
 def test_cli_main_error_handling(capsys):
     """Test that exceptions raised from cli() are caught in the __main__ block and exit with code 1."""
     with patch("core.cli_args.cli", side_effect=Exception("Simulated error")):

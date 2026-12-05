@@ -1,5 +1,5 @@
 import sys
-from typing import TYPE_CHECKING, Optional, Union
+from typing import TYPE_CHECKING, Any, Optional, Union
 
 if TYPE_CHECKING:
     from core.config import Config
@@ -14,7 +14,7 @@ except ImportError:
     import types
 
     pkg_resources = types.ModuleType("pkg_resources")
-    pkg_resources.require = lambda *a, **kw: None
+    setattr(pkg_resources, "require", lambda *a, **kw: None)
     sys.modules["pkg_resources"] = pkg_resources
 
 from core.utils import _setup_triton_mock
@@ -107,12 +107,17 @@ class SAM3Wrapper:
             setattr(self.predictor.tracker, "masklet_confirmation_enable", False)
         self.session_id = None
 
+    def _require_predictor(self) -> Any:
+        if self.predictor is None:
+            raise RuntimeError("SAM3 predictor is not initialized or has been shut down.")
+        return self.predictor
+
     def init_video(self, video_resource: Union[str, list]):
         if self.session_id:
             self.close_session()
 
         # Propagate settings through the request to ensure workers receive them
-        resp = self.predictor.handle_request(
+        resp = self._require_predictor().handle_request(
             dict(
                 type="start_session", resource_path=video_resource, hotstart_delay=0, masklet_confirmation_enable=False
             )
@@ -148,7 +153,7 @@ class SAM3Wrapper:
         if text:
             req["text"] = text
 
-        resp = self.predictor.handle_request(request=req)
+        resp = self._require_predictor().handle_request(request=req)
         outputs = resp.get("outputs", {})
 
         # Low-res masks are in out_binary_masks
@@ -195,7 +200,7 @@ class SAM3Wrapper:
             point_labels=labels,
         )
 
-        resp = self.predictor.handle_request(request=req)
+        resp = self._require_predictor().handle_request(request=req)
         outputs = resp.get("outputs", {})
         masks = outputs.get("out_binary_masks")
         if masks is not None and len(masks) > 0:
@@ -220,7 +225,7 @@ class SAM3Wrapper:
         if max_frames is not None:
             req["max_frame_num_to_track"] = max_frames
 
-        for resp in self.predictor.handle_stream_request(req):
+        for resp in self._require_predictor().handle_stream_request(req):
             frame_idx = resp.get("frame_index")
             out = resp.get("outputs", {})
             masks, ids = out.get("out_binary_masks"), out.get("out_obj_ids")
@@ -241,7 +246,7 @@ class SAM3Wrapper:
         if not prompt or not prompt.strip():
             return []
         req = dict(type="detect_objects", image=frame_rgb, text=prompt)
-        resp = self.predictor.handle_request(req)
+        resp = self._require_predictor().handle_request(req)
         return resp.get("outputs", [])
 
     def add_text_prompt(self, frame_idx: int, text: str):
@@ -249,14 +254,14 @@ class SAM3Wrapper:
         if not self.session_id:
             raise RuntimeError("init_video must be called before adding prompts")
         req = dict(type="add_prompt", session_id=self.session_id, frame_index=frame_idx, text=text)
-        return self.predictor.handle_request(request=req)
+        return self._require_predictor().handle_request(request=req)
 
     def remove_object(self, obj_id: int):
         """Remove an object from the current session."""
         if not self.session_id:
             return
         req = dict(type="remove_object", session_id=self.session_id, obj_id=obj_id)
-        return self.predictor.handle_request(request=req)
+        return self._require_predictor().handle_request(request=req)
 
     def reset_session(self):
         """Reset the current tracking session."""
@@ -275,7 +280,8 @@ class SAM3Wrapper:
     def close_session(self):
         if self.session_id:
             try:
-                self.predictor.handle_request(dict(type="close_session", session_id=self.session_id))
+                if self.predictor is not None:
+                    self.predictor.handle_request(dict(type="close_session", session_id=self.session_id))
             except Exception:
                 pass
             self.session_id = None

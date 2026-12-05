@@ -74,7 +74,7 @@ class TestPipelinesOrchestrator:
     ):
         """Test full chain for video: Pre -> Prop -> Ana."""
         context.model_registry.get_analysis_models.return_value = {"models": "loaded"}
-        context.loaded_models = {"pre": "loaded"} # To cover the if not context.loaded_models branch
+        context.loaded_models = {"pre": "loaded"}  # To cover the if not context.loaded_models branch
 
         # Pre-analysis yields something then sets done=True
         mock_execute_pre_analysis.side_effect = _make_gen(
@@ -181,6 +181,7 @@ class TestPipelinesOrchestrator:
         """Test intermediate yields are passed through in orchestrator."""
         context.model_registry.get_analysis_models.return_value = {}
         from pydantic import BaseModel
+
         class DummyUpdate(BaseModel):
             pass
 
@@ -188,7 +189,9 @@ class TestPipelinesOrchestrator:
 
         mock_execute_pre_analysis.side_effect = _make_gen(
             dummy_update,
-            PreAnalysisResult(unified_log="Pre done", scenes=[{"shot_id": 1}], output_dir="/tmp/out", video_path="v.mp4")
+            PreAnalysisResult(
+                unified_log="Pre done", scenes=[{"shot_id": 1}], output_dir="/tmp/out", video_path="v.mp4"
+            ),
         )
         mock_execute_propagation.side_effect = _make_gen(
             PropagationResult(unified_log="Prop done", output_dir="/tmp/out")
@@ -246,7 +249,9 @@ class TestPipelinesOrchestrator:
         mock_pre_analysis_event.video_path = "v.mp4"
 
         mock_execute_pre_analysis.side_effect = _make_gen(
-            PreAnalysisResult(unified_log="Pre done", scenes=[{"shot_id": 1}], output_dir="/tmp/out", video_path="v.mp4")
+            PreAnalysisResult(
+                unified_log="Pre done", scenes=[{"shot_id": 1}], output_dir="/tmp/out", video_path="v.mp4"
+            )
         )
         mock_execute_propagation.side_effect = _make_gen(
             PipelineFailure(unified_log="Prop failed", status_message="Error", error_message="failed")
@@ -335,14 +340,14 @@ class TestPipelinesOrchestrator:
     ):
         """Test intermediate yields are passed through in full pipeline."""
         from pydantic import BaseModel
+
         class DummyUpdate(BaseModel):
             pass
 
         dummy_update = DummyUpdate()
 
         mock_execute_extraction.side_effect = _make_gen(
-            dummy_update,
-            ExtractionResult(unified_log="Ext done", video_path="v.mp4", output_dir="/tmp/out")
+            dummy_update, ExtractionResult(unified_log="Ext done", video_path="v.mp4", output_dir="/tmp/out")
         )
         mock_orchestrator.side_effect = _make_gen(
             AnalysisResult(unified_log="Orchestrator working", output_dir="/tmp/out")
@@ -356,7 +361,9 @@ class TestPipelinesOrchestrator:
         results = list(gen)
         assert dummy_update in results
         # ExtractionResult is not yielded
-        assert any(isinstance(r, PropagationResult) and r.unified_log == "Moving to Analysis stages..." for r in results)
+        assert any(
+            isinstance(r, PropagationResult) and r.unified_log == "Moving to Analysis stages..." for r in results
+        )
         assert any(isinstance(r, AnalysisResult) for r in results)
 
     @patch("core.pipelines.execute_extraction")

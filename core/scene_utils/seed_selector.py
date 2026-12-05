@@ -428,9 +428,10 @@ class SeedSelector:
                 frame_bgr = cv2.cvtColor(frame_rgb, cv2.COLOR_RGB2BGR)
                 faces = self.face_analyzer.get(frame_bgr)
                 if faces:
-                    if self.reference_embedding is not None:
+                    ref_emb = self.reference_embedding
+                    if ref_emb is not None:
                         # Prioritize match similarity over raw detection score
-                        best_face = max(faces, key=lambda f: np.dot(f.normed_embedding, self.reference_embedding))
+                        best_face = max(faces, key=lambda f: np.dot(f.normed_embedding, ref_emb))
                     else:
                         best_face = max(faces, key=lambda f: f.det_score)
                     expanded = self._expand_face_to_body(best_face.bbox.astype(int), frame_rgb.shape)

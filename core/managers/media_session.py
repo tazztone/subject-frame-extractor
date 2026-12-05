@@ -44,7 +44,11 @@ class MediaSession:
                 raise ValueError("Config required for YouTube downloads.")
             logger.info("Downloading video", component="video", user_context={"source": self.source_path})
             tmpl = self.config.ytdl_output_template
-            max_h = None if self.max_resolution == "maximum available" else int(self.max_resolution)
+            max_h = (
+                None
+                if not self.max_resolution or self.max_resolution == "maximum available"
+                else int(self.max_resolution)
+            )
             ydl_opts = {
                 "outtmpl": str(Path(self.config.downloads_dir) / tmpl),
                 "format": self.config.ytdl_format_string.format(max_res=max_h)
