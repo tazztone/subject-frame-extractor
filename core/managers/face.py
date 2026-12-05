@@ -6,17 +6,19 @@ from typing import TYPE_CHECKING, Any, Optional
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
+from core.logger import log_with_component
+
 if TYPE_CHECKING:
     from insightface.app import FaceAnalysis
 
-    from core.logger import AppLogger
+    from core.logger import AppLogger, LoggerLike
 
     from .registry import ModelRegistry
 
 thread_local = local()
 
 
-def get_face_landmarker(model_path: str, logger: "AppLogger", model_registry: Optional["ModelRegistry"] = None) -> Any:
+def get_face_landmarker(model_path: str, logger: "LoggerLike", model_registry: Optional["ModelRegistry"] = None) -> Any:
     """Returns a thread-local MediaPipe FaceLandmarker instance, utilizing model_registry when provided."""
     if model_registry is not None:
         return model_registry.get_face_landmarker(model_path, logger)
@@ -24,7 +26,9 @@ def get_face_landmarker(model_path: str, logger: "AppLogger", model_registry: Op
     if hasattr(thread_local, "face_landmarker_instance"):
         return thread_local.face_landmarker_instance
 
-    logger.info("Initializing MediaPipe FaceLandmarker for new thread.", component="face_landmarker")
+    log_with_component(
+        logger, "info", "Initializing MediaPipe FaceLandmarker for new thread.", component="face_landmarker"
+    )
     try:
         base_options = python.BaseOptions(model_asset_path=model_path)
         options = vision.FaceLandmarkerOptions(
@@ -37,14 +41,21 @@ def get_face_landmarker(model_path: str, logger: "AppLogger", model_registry: Op
         )
         detector = vision.FaceLandmarker.create_from_options(options)
         thread_local.face_landmarker_instance = detector
-        if hasattr(logger, "success"):
-            logger.success("Face landmarker model initialized successfully for this thread.")  # type: ignore
-        else:
-            logger.info("Face landmarker model initialized successfully for this thread.")
+        log_with_component(
+            logger,
+            "success",
+            "Face landmarker model initialized successfully for this thread.",
+            component="face_landmarker",
+        )
         return detector
 
     except Exception as e:
-        logger.error(f"Could not initialize MediaPipe face landmarker model. Error: {e}", component="face_landmarker")
+        log_with_component(
+            logger,
+            "error",
+            f"Could not initialize MediaPipe face landmarker model. Error: {e}",
+            component="face_landmarker",
+        )
         raise RuntimeError("Could not initialize MediaPipe face landmarker model.") from e
 
 

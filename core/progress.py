@@ -39,6 +39,7 @@ class AdvancedProgressTracker:
         logger: Optional[AppLogger] = None,
         ui_stage_name: str = "",
         eta_precision: str = "coarse",
+        pause_event: Optional[threading.Event] = None,
     ):
         # type: ignore
         """
@@ -63,8 +64,11 @@ class AdvancedProgressTracker:
         self._alpha = 0.2
         self._last_update_ts: float = 0.0
         self.throttle_interval: float = 0.1
-        self.pause_event = threading.Event()
-        self.pause_event.set()
+        if pause_event is not None:
+            self.pause_event = pause_event
+        else:
+            self.pause_event = threading.Event()
+            self.pause_event.set()
         self.eta_precision = eta_precision
 
     def start(self, total_items: int, desc: Optional[str] = None):

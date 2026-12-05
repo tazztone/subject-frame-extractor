@@ -5,7 +5,7 @@ import json
 import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 import cv2
 
@@ -24,8 +24,8 @@ def export_kept_frames(
     event: ExportEvent,
     config: "Config",
     logger: "AppLogger",
-    progress_queue: Optional[any] = None,
-    cancel_event: Optional[any] = None,
+    progress_queue: Optional[Any] = None,
+    cancel_event: Optional[Any] = None,
 ) -> str:
     """
     Main export entry point.
@@ -144,7 +144,7 @@ def _crop_exported_frames(
     crop_padding: int,
     masks_root: Path,
     logger: "AppLogger",
-    cancel_event: any,
+    cancel_event: Optional[Any],
 ) -> int:
     logger.info("Starting crop export...")
     crop_dir = export_dir / "cropped"

@@ -692,10 +692,6 @@ class SeedSelector:
                 # Critical: Close the temporary session so we don't pollute the tracker for other scenes
                 if hasattr(self.tracker, "close_session"):
                     self.tracker.close_session()
-                elif hasattr(self.tracker, "predictor") and hasattr(self.tracker.predictor, "reset_state"):
-                    # Fallback if no close_session
-                    self.tracker.predictor.reset_state(self.tracker._state)
-                    self.tracker._state = None
 
                 return mask
         except (torch.cuda.OutOfMemoryError, RuntimeError) as e:

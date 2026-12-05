@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Set
 
 import torch
 
+from core.logger import log_with_component
+
 if TYPE_CHECKING:
     from core.config import Config
     from core.logger import LoggerLike
@@ -186,7 +188,9 @@ class ModelRegistry:
         from mediapipe.tasks import python
         from mediapipe.tasks.python import vision
 
-        _logger.info("Initializing MediaPipe FaceLandmarker for thread.", component="face_landmarker")
+        log_with_component(
+            _logger, "info", "Initializing MediaPipe FaceLandmarker for thread.", component="face_landmarker"
+        )
         base_options = python.BaseOptions(model_asset_path=model_path)
         options = vision.FaceLandmarkerOptions(
             base_options=base_options,

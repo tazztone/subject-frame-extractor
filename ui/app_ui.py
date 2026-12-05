@@ -18,7 +18,6 @@ from core.export import dry_run_export, export_kept_frames
 from core.io_utils import is_image_folder
 from core.logger import AppLogger
 from core.managers import ModelRegistry, ThumbnailManager
-from core.pipelines import AdvancedProgressTracker
 from core.system_health import MemoryWatchdog
 from ui.components.log_viewer import LogViewer
 from ui.decorators import safe_ui_callback
@@ -134,7 +133,8 @@ class AppUI:
         self.ui_registry = {}
         self.performance_metrics = {}
         self.log_viewer = LogViewer(logger, progress_queue, self.LOG_LEVEL_CHOICES)
-        self.last_run_args = None
+        self.pause_event = threading.Event()
+        self.pause_event.set()
         self.is_busy = False
         self._registered_elem_ids: set[str] = set()
         self.ext_ui_map_keys = [
@@ -539,16 +539,8 @@ class AppUI:
         c["cancel_button"].click(lambda: self.cancel_event.set(), [], [])
         c["pause_button"].click(
             self._toggle_pause,
-            inputs=[
-                gr.State(
-                    lambda: (
-                        next((arg for arg in self.last_run_args if isinstance(arg, AdvancedProgressTracker)), None)
-                        if self.last_run_args
-                        else None
-                    )
-                )
-            ],
-            outputs=c["pause_button"],
+            inputs=[],
+            outputs=[c["pause_button"]],
         )
         c["clear_logs_button"].click(lambda: (self.log_viewer.all_logs.clear(), "")[1], [], c["unified_log"])
 
@@ -561,14 +553,13 @@ class AppUI:
         c["run_diagnostics_button"].click(self.run_system_diagnostics, inputs=[], outputs=[c["unified_log"]])
 
     @safe_ui_callback("Toggle Pause")
-    def _toggle_pause(self, tracker: "AdvancedProgressTracker") -> str:
+    def _toggle_pause(self) -> str:
         """Toggles the pause state of the current running task."""
-        if tracker.pause_event.is_set():
-            tracker.pause_event.clear()
-            return "Paused"
-        else:
-            tracker.pause_event.set()
+        if self.pause_event.is_set():
+            self.pause_event.clear()
             return "Resume"
+        self.pause_event.set()
+        return "Pause"
 
     @safe_ui_callback("Diagnostics")
     def run_system_diagnostics(self) -> Generator[str, None, None]:
@@ -679,6 +670,7 @@ class AppUI:
                 model_registry=self.model_registry,
                 cuda_available=self.cuda_available,
                 progress=progress,
+                pause_event=self.pause_event,
             )
 
             generator = pipeline_func(event, context)
@@ -715,6 +707,7 @@ class AppUI:
             }
         finally:
             self.is_busy = False
+            self.pause_event.set()
             if generator and hasattr(generator, "close"):
                 generator.close()
 
@@ -904,7 +897,6 @@ class AppUI:
                 )
             else:
                 metric_key = re.sub(r"_(min|max)$", "", key)
-                "default_max" if key.endswith("_max") else "default_min"
                 f_def = getattr(self.config, f"filter_default_{metric_key}", {})
                 label = self.components["metric_sliders"][key].label.replace(" (%)", "")
                 updates.append(
@@ -1053,7 +1045,6 @@ class AppUI:
         c["smart_filter_checkbox"].change(
             lambda state, e: (
                 state.model_copy(update={"smart_filter_enabled": e}),
-                e,
                 *self._get_smart_mode_updates(e),
                 f"Smart Mode: {'On' if e else 'Off'}",
             ),
@@ -1252,7 +1243,7 @@ class AppUI:
         Computes a side-by-side comparison image for duplicate inspection.
         """
         all_frames_data = state.all_frames_data
-        if not gallery or not gallery.selection:  # type: ignore
+        if not all_frames_data or not gallery or not gallery.selection:  # type: ignore
             return None
         dedup_method = self._map_dedup_method(dedup_method_ui)
 
@@ -1369,7 +1360,7 @@ class AppUI:
         )
         if err_resp or event is None:
             return err_resp or {}
-        msg = export_kept_frames(event, self.config, self.logger, self.thumbnail_manager, self.cancel_event)
+        msg = export_kept_frames(event, self.config, self.logger, self.progress_queue, self.cancel_event)
         return {self.components["application_state"]: state, self.components["unified_status"]: msg}
 
     @safe_ui_callback("Export Dry Run")

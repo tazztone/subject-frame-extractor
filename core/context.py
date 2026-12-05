@@ -24,3 +24,4 @@ class AnalysisContext:
     cuda_available: bool
     progress: Optional[Callable] = None
     loaded_models: dict = field(default_factory=dict)
+    pause_event: Optional[threading.Event] = None

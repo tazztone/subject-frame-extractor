@@ -27,7 +27,7 @@ def test_get_face_landmarker_success(mock_logger):
         res1 = get_face_landmarker("fake_path.task", mock_logger)
         assert res1 == mock_detector
         mock_logger.info.assert_called_with(
-            "Initializing MediaPipe FaceLandmarker for new thread.", component="face_landmarker"
+            "Initializing MediaPipe FaceLandmarker for new thread.", extra={"component": "face_landmarker"}
         )
 
         # 2. Second call in same thread should use cache

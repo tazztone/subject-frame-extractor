@@ -304,12 +304,10 @@ class SceneHandler:
             )
 
         # Gallery size and style controls
-        def update_gallery_layout(
-            columns, height, current_gallery, style, radius, show_labels, app_state: ApplicationState
-        ):
-            app_state.config.visualization_bbox_style = style
-            app_state.config.visualization_bbox_radius = int(radius)
-            app_state.config.visualization_show_labels = show_labels
+        def update_gallery_layout(columns, height, current_gallery, style, radius, show_labels):
+            self.config.visualization_bbox_style = style
+            self.config.visualization_bbox_radius = int(radius)
+            self.config.visualization_show_labels = show_labels
             return gr.Gallery(columns=int(columns), height=int(height), value=current_gallery)
 
         for comp in [
@@ -328,7 +326,6 @@ class SceneHandler:
                     c["visualization_bbox_style"],
                     c["visualization_bbox_radius"],
                     c["visualization_show_labels"],
-                    c["application_state"],
                 ],
                 [c["scene_gallery"]],
             )

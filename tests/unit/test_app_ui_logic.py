@@ -236,3 +236,54 @@ class TestAppUI:
             mock_run.assert_called_once()
             # Verify the adapter is used as the first arg to _run_pipeline
             assert mock_run.call_args[0][0] == app_ui.pipeline_handler._execute_session_load_adapter
+
+    def test_toggle_pause(self, app_ui):
+        """Verify _toggle_pause flips pause_event and returns matching button label."""
+        assert app_ui.pause_event.is_set()
+        assert app_ui._toggle_pause() == "Resume"
+        assert not app_ui.pause_event.is_set()
+        assert app_ui._toggle_pause() == "Pause"
+        assert app_ui.pause_event.is_set()
+
+    def test_calculate_visual_diff_empty_frames(self, app_ui, app_state):
+        """Verify calculate_visual_diff returns None when all_frames_data is None."""
+        gallery = MagicMock()
+        gallery.selection = {"index": 0}
+        app_state.all_frames_data = None
+        assert app_ui.calculate_visual_diff(gallery, app_state, "Fast (pHash)", 5, 0.9, 0.2) is None
+
+    def test_scene_handler_update_gallery_layout(self, app_ui):
+        """Verify gallery layout update writes self.config without requiring app_state.config."""
+        from collections import defaultdict
+
+        components = defaultdict(MagicMock)
+        components.update(app_ui.components)
+        app_ui.components = components
+        app_ui.ana_input_components = []
+
+        app_ui.scene_handler.setup_handlers()
+        layout_fn = app_ui.components["scene_gallery_columns"].release.call_args[0][0]
+        layout_fn(4, 500, [], "dashed", 8, False)
+
+        assert app_ui.config.visualization_bbox_style == "dashed"
+        assert app_ui.config.visualization_bbox_radius == 8
+        assert app_ui.config.visualization_show_labels is False
+
+    def test_logger_like_safety_for_managers(self, tmp_path):
+        """Verify SubjectDetector and get_face_landmarker work with standard logging.Logger."""
+        import logging
+
+        from core.managers.face import get_face_landmarker
+        from core.managers.subject_detector import SubjectDetector
+
+        std_logger = logging.getLogger("test_std_logger")
+        with (
+            patch("onnxruntime.InferenceSession") as mock_ort,
+            patch("core.managers.face.vision.FaceLandmarker.create_from_options", return_value=MagicMock()),
+            patch("core.managers.face.python.BaseOptions"),
+            patch("core.managers.face.vision.FaceLandmarkerOptions"),
+        ):
+            mock_ort.return_value.get_providers.return_value = ["CPUExecutionProvider"]
+            mock_ort.return_value.get_outputs.return_value = [MagicMock()]
+            SubjectDetector(str(tmp_path / "model.onnx"), std_logger, device="cpu")
+            get_face_landmarker(str(tmp_path / "landmarker.task"), std_logger)

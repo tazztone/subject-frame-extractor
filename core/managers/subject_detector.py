@@ -9,8 +9,10 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
+from core.logger import log_with_component
+
 if TYPE_CHECKING:
-    from core.logger import AppLogger
+    from core.logger import LoggerLike
 
 
 @dataclass
@@ -31,7 +33,7 @@ PersonDetection = SubjectDetection
 class SubjectDetector:
     """GPU-accelerated subject detection and segmentation using YOLO ONNX."""
 
-    def __init__(self, model_path: str, logger: "AppLogger", device: str = "cuda"):
+    def __init__(self, model_path: str, logger: "LoggerLike", device: str = "cuda"):
         self.logger = logger
         self.model_path = Path(model_path)
         self.device = device
@@ -45,7 +47,9 @@ class SubjectDetector:
         try:
             self.session = ort.InferenceSession(str(self.model_path), sess_options=sess_options, providers=providers)
             active = self.session.get_providers()[0]
-            self.logger.success(f"Subject detector loaded on: {active}", component="person_detector")
+            log_with_component(
+                self.logger, "success", f"Subject detector loaded on: {active}", component="person_detector"
+            )
         except Exception as e:
             self.logger.error(f"Failed to load subject detector: {e}", exc_info=True)
             raise

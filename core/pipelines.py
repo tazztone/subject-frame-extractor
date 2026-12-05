@@ -78,7 +78,9 @@ def execute_extraction(
 
     event_dict = _handle_extraction_uploads(event.model_dump(), config)
     params = AnalysisParameters.from_ui(logger, config, **event_dict)
-    tracker = AdvancedProgressTracker(progress, progress_queue, logger, ui_stage_name="Extracting")
+    tracker = AdvancedProgressTracker(
+        progress, progress_queue, logger, ui_stage_name="Extracting", pause_event=context.pause_event
+    )
     pipeline = ExtractionPipeline(config, logger, params, progress_queue, cancel_event, model_registry=model_registry)
     result = pipeline.run(tracker=tracker)
 
@@ -138,7 +140,9 @@ def execute_pre_analysis(
     except ImportError:
         gr = None
 
-    tracker = AdvancedProgressTracker(progress, progress_queue, logger, ui_stage_name="Pre-Analysis")
+    tracker = AdvancedProgressTracker(
+        progress, progress_queue, logger, ui_stage_name="Pre-Analysis", pause_event=context.pause_event
+    )
     event_dict = _handle_pre_analysis_uploads(event.model_dump(), config)
     params = AnalysisParameters.from_ui(logger, config, **event_dict)
     out_dir = Path(params.output_folder)
@@ -209,7 +213,9 @@ def execute_propagation(
         yield PropagationResult(unified_log="No scenes to propagate.", output_dir="", done=True)
         return
 
-    tracker = AdvancedProgressTracker(progress, progress_queue, logger, ui_stage_name="Analysis")
+    tracker = AdvancedProgressTracker(
+        progress, progress_queue, logger, ui_stage_name="Analysis", pause_event=context.pause_event
+    )
     if is_folder:
         tracker.start(len(scenes), desc="Analyzing Images")
     else:
@@ -234,7 +240,7 @@ def execute_propagation(
             done=True,
         )
     else:
-        error_msg = result.get("error") if result else "Unknown error"
+        error_msg = (result.get("error") if result else None) or "Unknown error"
         msg = f"Propagation failed: {error_msg}"
         logger.error(msg)
         yield PipelineFailure(
@@ -266,7 +272,9 @@ def execute_analysis(
         yield AnalysisResult(unified_log="No scenes to analyze.", output_dir="", done=True)
         return
 
-    tracker = AdvancedProgressTracker(progress, progress_queue, logger, ui_stage_name="Analyzing")
+    tracker = AdvancedProgressTracker(
+        progress, progress_queue, logger, ui_stage_name="Analyzing", pause_event=context.pause_event
+    )
     tracker.start(sum(s.end_frame - s.start_frame for s in scenes), desc="Analyzing")
 
     mr = model_registry or ModelRegistry(logger=logger)
@@ -285,7 +293,7 @@ def execute_analysis(
             done=True,
         )
     else:
-        error_msg = result.get("error") if result else "Unknown error"
+        error_msg = (result.get("error") if result else None) or "Unknown error"
         yield PipelineFailure(
             unified_log=f"Analysis failed: {error_msg}",
             status_message="Analysis failed",
