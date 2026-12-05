@@ -15,11 +15,11 @@ from core.config import Config
 from core.enums import ANCHOR_STRATEGIES
 from core.events import ExportEvent, FilterEvent, PreAnalysisEvent
 from core.export import dry_run_export, export_kept_frames
+from core.io_utils import is_image_folder
 from core.logger import AppLogger
 from core.managers import ModelRegistry, ThumbnailManager
 from core.pipelines import AdvancedProgressTracker
 from core.system_health import MemoryWatchdog
-from core.utils import is_image_folder
 from ui.components.log_viewer import LogViewer
 from ui.decorators import safe_ui_callback
 from ui.gallery_utils import on_filters_changed
@@ -617,11 +617,6 @@ class AppUI:
         if state.discovered_faces:
             updates[c["seeding_results_column"]] = gr.update(visible=True)
             updates[c["propagation_group"]] = gr.update(visible=True)
-
-        # Photo Mode
-        if state.photos:
-            # Future: updates[c["photo_gallery"]] = ...
-            pass
 
         return updates
 

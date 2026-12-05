@@ -10,10 +10,8 @@ import numpy as np
 
 from core.events import FilterEvent
 from core.filtering import apply_all_filters_vectorized
-
-# Re-export from core.shared for backward compatibility
+from core.image_utils import render_mask_overlay
 from core.shared import build_scene_gallery_items
-from core.utils import render_mask_overlay
 
 __all__ = ["build_scene_gallery_items", "render_mask_overlay", "on_filters_changed", "auto_set_thresholds"]
 
@@ -24,11 +22,6 @@ def _load_mask_cached(mask_path: str) -> Optional[np.ndarray]:
     if not Path(mask_path).exists():
         return None
     return cv2.imread(mask_path, cv2.IMREAD_GRAYSCALE)
-
-
-def clear_mask_cache():
-    """Clears the mask LRU cache."""
-    _load_mask_cached.cache_clear()
 
 
 def _update_gallery(

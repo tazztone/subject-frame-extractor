@@ -3,7 +3,7 @@ Log viewer component for the Gradio UI.
 """
 
 from collections import deque
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 import gradio as gr
 
@@ -44,21 +44,6 @@ class LogViewer:
                 self.components["clear_logs_button"] = gr.Button("Clear", scale=1)
 
         return accordion
-
-    def get_log_update_dict(self, new_log_msg: Optional[str] = None) -> Dict[Any, str]:
-        """Returns a Gradio update dictionary for the unified log component."""
-        if new_log_msg:
-            self.all_logs.append(new_log_msg)
-
-        log_level_map = {level: i for i, level in enumerate(self.log_level_choices)}
-        current_filter_level = log_level_map.get(self.log_filter_level.upper(), 1)
-        # Convert deque to list for filtering
-        filtered_logs = [
-            l
-            for l in list(self.all_logs)
-            if any(f"[{level}]" in l for level in self.log_level_choices[current_filter_level:])
-        ]
-        return {self.components["unified_log"]: "\n".join(filtered_logs)}
 
     def setup_handlers(self, timer_outputs: List[Any], full_outputs: List[Any]):
         """Sets up background log refresh and filter toggles."""

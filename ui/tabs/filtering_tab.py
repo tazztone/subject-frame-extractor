@@ -273,7 +273,9 @@ class FilteringTabBuilder:
                                         "min_width": 80,
                                     },
                                 )
-                                self.app._create_component("filter_total_pages_label", "markdown", {"value": "/ 1 pages"})
+                                self.app._create_component(
+                                    "filter_total_pages_label", "markdown", {"value": "/ 1 pages"}
+                                )
                                 self.app._create_component(
                                     "filter_next_page_button",
                                     "button",

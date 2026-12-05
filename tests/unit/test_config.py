@@ -166,46 +166,6 @@ def test_config_path_validation_failure_unlink_oserror(mock_unlink, mock_touch, 
         mock_print.assert_any_call("WARNING: Directory readonly_dir_unlink_os is not writable.")
 
 
-def test_config_json_source():
-    """Test loading configuration from a JSON file."""
-    import json
-
-    from core.config import json_config_settings_source
-
-    mock_data = {"ffmpeg_thumbnail_quality": 88}
-
-    # Test file exists and valid JSON
-    with patch("core.config.Path.is_file", return_value=True):
-        with patch("builtins.open", MagicMock()):
-            with patch("json.load", return_value=mock_data):
-                result = json_config_settings_source()
-                assert result == mock_data
-
-    # Test file does not exist
-    with patch("core.config.Path.is_file", return_value=False):
-        result = json_config_settings_source()
-        assert result == {}
-
-    # Test invalid JSON
-    with patch("core.config.Path.is_file", return_value=True):
-        with patch("builtins.open", MagicMock()):
-            with patch("json.load", side_effect=json.JSONDecodeError("msg", "doc", 0)):
-                with patch("core.config.logger.error") as mock_logger_error:
-                    result = json_config_settings_source()
-                    assert result == {}
-                    mock_logger_error.assert_called_once()
-                    assert "Failed to load config from config.json:" in mock_logger_error.call_args[0][0]
-
-    # Test file not found
-    with patch("core.config.Path.is_file", return_value=True):
-        with patch("builtins.open", side_effect=FileNotFoundError("file not found")):
-            with patch("core.config.logger.error") as mock_logger_error:
-                result = json_config_settings_source()
-                assert result == {}
-                mock_logger_error.assert_called_once()
-                assert "Failed to load config from config.json:" in mock_logger_error.call_args[0][0]
-
-
 def test_quality_weights_property():
     """Test the quality_weights property helper."""
     config = Config(quality_weights_sharpness=10, quality_weights_niqe=50)
@@ -270,53 +230,3 @@ def test_config_save_config():
             args, kwargs = mock_json_dump.call_args
             assert args[0] == config.model_dump()
             assert kwargs["indent"] == 4
-
-
-def test_json_config_settings_source_success():
-    """Test loading JSON config source successfully."""
-    from core.config import json_config_settings_source
-
-    mock_data = {"test_key": "test_value"}
-    with (
-        patch("core.config.Path.is_file", return_value=True),
-        patch("builtins.open", MagicMock()),
-        patch("json.load", return_value=mock_data),
-    ):
-        assert json_config_settings_source() == mock_data
-
-
-def test_json_config_settings_source_file_not_found():
-    """Test JSON config source when file does not exist."""
-    from core.config import json_config_settings_source
-
-    with patch("core.config.Path.is_file", return_value=False):
-        assert json_config_settings_source() == {}
-
-
-def test_json_config_settings_source_json_error():
-    """Test JSON config source when JSON is invalid."""
-    import json
-
-    from core.config import json_config_settings_source
-
-    with (
-        patch("core.config.Path.is_file", return_value=True),
-        patch("builtins.open", MagicMock()),
-        patch("json.load", side_effect=json.JSONDecodeError("msg", "doc", 0)),
-        patch("core.config.logger.error") as mock_logger,
-    ):
-        assert json_config_settings_source() == {}
-        mock_logger.assert_called_once()
-
-
-def test_json_config_settings_source_file_not_found_exception():
-    """Test JSON config source when file is not found while reading."""
-    from core.config import json_config_settings_source
-
-    with (
-        patch("core.config.Path.is_file", return_value=True),
-        patch("builtins.open", side_effect=FileNotFoundError("file not found")),
-        patch("core.config.logger.error") as mock_logger,
-    ):
-        assert json_config_settings_source() == {}
-        mock_logger.assert_called_once()

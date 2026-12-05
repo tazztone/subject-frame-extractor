@@ -27,7 +27,7 @@ def test_ui_initialization_smoke(mock_cuda):
     config = Config()
     # Provide necessary config attributes for building the UI
     config.default_tracker_model_name = "sam3"
-    config.debug_mode = True
+    config.debug = True
     config.gradio_auto_pctl_input = 50
     config.gradio_show_mask_overlay = True
     config.gradio_overlay_alpha = 0.5

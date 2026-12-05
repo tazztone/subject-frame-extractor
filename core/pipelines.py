@@ -179,12 +179,6 @@ def execute_pre_analysis(
     yield res
 
 
-def validate_session_dir(path: str) -> bool:
-    session = MediaSession(config=None, session_path=path)
-    p, err = session.validate_dir()
-    return p is not None and err is None
-
-
 def execute_session_load(event: SessionLoadEvent | dict, logger: AppLogger) -> dict:
     if isinstance(event, dict):
         event = SessionLoadEvent(**event)

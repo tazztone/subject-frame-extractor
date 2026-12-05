@@ -99,23 +99,6 @@ class OperatorRegistry:
                 cls._initialized.add(name)
 
     @classmethod
-    def cleanup_all(cls) -> None:
-        """
-        Clean up all initialized operators.
-
-        Calls cleanup() on all initialized operators.
-        """
-        for name in list(cls._initialized):
-            operator = cls._operators.get(name)
-            if operator and hasattr(operator, "cleanup"):
-                try:
-                    operator.cleanup()  # type: ignore
-                except Exception:
-                    pass
-            if name in cls._initialized:
-                cls._initialized.remove(name)
-
-    @classmethod
     def get_all_filter_definitions(cls, config: Any) -> list[FilterDefinition]:
         """
         Poll registered operators and compile a list of all filter definitions.

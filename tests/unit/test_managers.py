@@ -40,7 +40,6 @@ class TestManagers:
         config.downloads_dir = "/tmp/downloads"
         config.monitoring_memory_critical_threshold_mb = 16384
         config.monitoring_gpu_memory_critical_threshold_mb = 8192
-        config.monitoring_cpu_warning_threshold_percent = 90.0
         config.quality_weights_sharpness = 25
         config.quality_weights_edge_strength = 15
         config.quality_weights_contrast = 15

@@ -215,26 +215,6 @@ class SubjectMasker:
         ):
             self._initialize_tracker()
 
-    def initialize_tracker_session(self, frames_dir: str) -> bool:
-        """
-        Initialize a tracking session for a specific directory of frames.
-
-        Args:
-            frames_dir: Directory containing frames or a video path
-
-        Returns:
-            True if successful, False otherwise
-        """
-        if not self._initialize_tracker():
-            return False
-        if self.dam_tracker:
-            try:
-                self.dam_tracker.init_video(frames_dir)
-                return True
-            except Exception as e:
-                log_with_component(self.logger, "error", f"Failed to initialize tracker session for {frames_dir}: {e}")
-        return False
-
     def _initialize_tracker(self) -> bool:
         """
         Initialize the SAM3 tracker.

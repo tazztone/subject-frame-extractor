@@ -1,11 +1,10 @@
 from pathlib import Path
-from unittest.mock import patch
 
 import numpy as np
 from pydantic import BaseModel
 
 from core.models import AnalysisParameters, Scene
-from core.utils import _to_json_safe, estimate_totals, handle_common_errors, safe_resource_cleanup
+from core.utils import _to_json_safe, estimate_totals, handle_common_errors
 
 
 def test_handle_common_errors_success():
@@ -101,18 +100,6 @@ def test_to_json_safe():
     assert safe["nested"][0]["a"] == 1
 
 
-def test_safe_resource_cleanup():
-    with (
-        patch("gc.collect") as mock_gc,
-        patch("core.utils.torch.cuda.is_available", return_value=True, create=True),
-        patch("core.utils.torch.cuda.empty_cache") as mock_empty,
-    ):
-        with safe_resource_cleanup(device="cuda"):
-            pass
-        assert mock_gc.called
-        assert mock_empty.called
-
-
 def test_handle_common_errors_gen_exceptions():
     @handle_common_errors
     def gen_fail(exc_type):
@@ -165,18 +152,6 @@ def test_estimate_totals_all():
     video_info = {"frame_count": 100}
     totals = estimate_totals(params, video_info, None)
     assert totals["extraction"] == 100
-
-
-def test_safe_resource_cleanup_no_cuda():
-    with (
-        patch("gc.collect") as mock_gc,
-        patch("core.utils.torch.cuda.is_available", return_value=False, create=True),
-        patch("core.utils.torch.cuda.empty_cache") as mock_empty,
-    ):
-        with safe_resource_cleanup(device="cuda"):
-            pass
-        assert mock_gc.called
-        assert not mock_empty.called
 
 
 def test_handle_common_errors_gen_cuda_oom():

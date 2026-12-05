@@ -12,7 +12,6 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional, Sequence, Tuple, Union
 
-import cv2
 import numpy as np
 from PIL import Image
 
@@ -86,55 +85,6 @@ def _get_badge_params(status: Union[bool, str, "SceneStatus"], config: Optional[
         "text_color": text_color,
         "badge_char": badge_char,
     }
-
-
-def create_scene_thumbnail_with_badge(
-    thumb_img: np.ndarray, scene_idx: int, status: Union[bool, str, "SceneStatus"], config: Optional["Config"] = None
-) -> np.ndarray:
-    """
-    Create a scene thumbnail with a visual badge indicating status.
-
-    Args:
-        thumb_img: RGB thumbnail image
-        scene_idx: Index of the scene
-        status: The status of the scene (bool for legacy is_excluded, or string like 'excluded', 'pending', 'error')
-        config: Application configuration (optional)
-
-    Returns:
-        Thumbnail with badge overlay
-    """
-    params = _get_badge_params(status, config)
-    if not params:
-        return thumb_img
-
-    thumb = thumb_img.copy()
-    h, w = thumb.shape[:2]
-    border_color = params["border_color"]
-    text_color = params["text_color"]
-    badge_char = params["badge_char"]
-
-    cv2.rectangle(thumb, (0, 0), (w - 1, h - 1), border_color, 4)
-    badge_radius = int(min(w, h) * 0.15) // 2
-    badge_pos = (w - (badge_radius * 2) - 5, 5)
-
-    # Draw filled circle with border color
-    cv2.circle(
-        thumb,
-        (badge_pos[0] + badge_radius, badge_pos[1] + badge_radius),
-        badge_radius,
-        border_color,
-        -1,
-    )
-
-    font = cv2.FONT_HERSHEY_SIMPLEX
-    text_size = cv2.getTextSize(badge_char, font, 0.5, 2)[0]
-
-    # Center text inside the circle
-    text_x = badge_pos[0] + (badge_radius * 2 - text_size[0]) // 2
-    text_y = badge_pos[1] + (badge_radius * 2 + text_size[1]) // 2
-
-    cv2.putText(thumb, badge_char, (text_x, text_y), font, 0.5, text_color, 2)
-    return thumb
 
 
 def create_scene_thumbnail_svg(

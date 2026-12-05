@@ -82,10 +82,6 @@ class Frame(BaseModel):
 class Scene(BaseModel):
     """Represents a detected scene or shot in the video."""
 
-    @property
-    def duration_frames(self) -> int:
-        return self.end_frame - self.start_frame
-
     shot_id: int
     start_frame: int
     end_frame: int
@@ -132,39 +128,12 @@ class SceneState:
         """Returns the underlying Scene object."""
         return self._scene
 
-    def set_manual_bbox(self, bbox: list[int], source: str):
-        """Overrides the automatically selected subject bounding box."""
-        self._scene.selected_bbox = bbox
-        if self._scene.initial_bbox and self._scene.initial_bbox != bbox:
-            self._scene.is_overridden = True
-        else:
-            self._scene.is_overridden = False
-
-        if not self._scene.seed_config:
-            self._scene.seed_config = {}
-        self._scene.seed_config["override_source"] = source
-        if self._scene.status != SceneStatus.INCLUDED:
-            self._scene.status_history.append(
-                {"status": "included", "timestamp": datetime.now(timezone.utc).isoformat()}
-            )
-        self._scene.status = SceneStatus.INCLUDED
-        self._scene.manual_status_change = True
-
     def reset(self):
         """Resets the scene to its initial state (undoes manual overrides)."""
         self._scene.selected_bbox = self._scene.initial_bbox
         self._scene.is_overridden = False
         self._scene.seed_config = {}
         self._scene.manual_status_change = False
-
-    def include(self):
-        """Marks the scene as included."""
-        if self._scene.status != SceneStatus.INCLUDED:
-            self._scene.status_history.append(
-                {"status": "included", "timestamp": datetime.now(timezone.utc).isoformat()}
-            )
-        self._scene.status = SceneStatus.INCLUDED
-        self._scene.manual_status_change = True
 
     def exclude(self):
         """Marks the scene as excluded."""
@@ -350,18 +319,6 @@ class AnalysisParameters(BaseModel):
         return instance
 
 
-class MaskingResult(BaseModel):
-    """Result of the mask propagation process for a frame."""
-
-    mask_path: Optional[str] = None
-    shot_id: Optional[int] = None
-    seed_type: Optional[str] = None
-    seed_face_sim: Optional[float] = None
-    mask_area_pct: Optional[float] = None
-    mask_empty: bool = True
-    error: Optional[str] = None
-
-
 class PreAnalysisResult(BaseModel):
     """Typed result for the pre-analysis pipeline stage."""
 
@@ -398,17 +355,6 @@ class AnalysisResult(BaseModel):
     output_dir: str = ""
     metadata_path: str = ""
     done: bool = True
-
-
-class PipelineProgress(BaseModel):
-    """Typed intermediate progress event emitted by running pipelines."""
-
-    stage: str
-    substage: Optional[str] = None
-    done_count: int
-    total_count: int
-    fraction: float
-    eta_formatted: str
 
 
 class PipelineFailure(BaseModel):

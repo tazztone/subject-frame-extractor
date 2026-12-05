@@ -78,15 +78,6 @@ def test_clear_metadata(db):
     assert len(results) == 0
 
 
-def test_count_errors(db):
-    db.insert_metadata({"filename": "err.jpg", "error": "Something went wrong"})
-    db.flush()
-    assert db.count_errors() == 1
-
-    db.clear_metadata()
-    assert db.count_errors() == 0
-
-
 def test_metrics_json_parsing(db):
     # Store complex dict in metrics
     metrics = {"nested": {"value": 42}, "list": [1, 2, 3]}
@@ -112,6 +103,7 @@ def test_load_all_metadata_json_error(db):
 
 def test_lazy_row_dict_get_without_parsing():
     from core.database import LazyRowDict
+
     data = {"filename": "test.jpg", "metrics": '{"score": 0.9}'}
     lazy_dict = LazyRowDict(data)
 
@@ -121,6 +113,7 @@ def test_lazy_row_dict_get_without_parsing():
 
 def test_lazy_row_dict_get_with_parsing():
     from core.database import LazyRowDict
+
     data = {"filename": "test.jpg", "metrics": '{"score": 0.9}'}
     lazy_dict = LazyRowDict(data)
 
@@ -130,6 +123,7 @@ def test_lazy_row_dict_get_with_parsing():
 
 def test_lazy_row_dict_item():
     from core.database import LazyRowDict
+
     data = {"filename": "test.jpg", "metrics": '{"score": 0.9}'}
     lazy_dict = LazyRowDict(data)
 
@@ -142,6 +136,7 @@ def test_lazy_row_dict_item():
 
 def test_lazy_row_dict_contains():
     from core.database import LazyRowDict
+
     data = {"filename": "test.jpg", "metrics": '{"score": 0.9}'}
     lazy_dict = LazyRowDict(data)
 

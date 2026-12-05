@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from core.events import FilterEvent
-from ui.gallery_utils import _update_gallery, auto_set_thresholds, clear_mask_cache, on_filters_changed
+from ui.gallery_utils import _update_gallery, auto_set_thresholds, on_filters_changed
 
 
 class TestGalleryUtils:
@@ -15,7 +15,15 @@ class TestGalleryUtils:
     @patch("pathlib.Path.exists", return_value=True)
     @pytest.mark.parametrize("sort_by", ["Score (Desc)", "Score (Asc)", "Time (Asc)", "Time (Desc)"])
     def test_update_gallery_kept(
-        self, mock_exists, mock_render, mock_apply, sort_by, sample_frames_data, mock_thumbnail_manager, mock_config, mock_logger
+        self,
+        mock_exists,
+        mock_render,
+        mock_apply,
+        sort_by,
+        sample_frames_data,
+        mock_thumbnail_manager,
+        mock_config,
+        mock_logger,
     ):
         # Mock apply to return frames 1 and 2 kept
         kept = sample_frames_data[:2]
@@ -60,7 +68,16 @@ class TestGalleryUtils:
         mock_apply.return_value = (kept, rejected, MagicMock(), reasons)
 
         status, update, pages_label, page_input = _update_gallery(
-            sample_frames_data, {}, "/tmp/out", "Rejected", "Score (Desc)", False, 0.5, mock_thumbnail_manager, mock_config, mock_logger
+            sample_frames_data,
+            {},
+            "/tmp/out",
+            "Rejected",
+            "Score (Desc)",
+            False,
+            0.5,
+            mock_thumbnail_manager,
+            mock_config,
+            mock_logger,
         )
 
         assert len(update["value"]) == 1
@@ -92,7 +109,16 @@ class TestGalleryUtils:
         mock_render.return_value = np.ones((100, 100, 3), dtype=np.uint8)
 
         status, update, pages_label, page_input = _update_gallery(
-            sample_frames_data, {}, "/tmp/out", "Kept", "Score (Desc)", True, 0.5, mock_thumbnail_manager, mock_config, mock_logger
+            sample_frames_data,
+            {},
+            "/tmp/out",
+            "Kept",
+            "Score (Desc)",
+            True,
+            0.5,
+            mock_thumbnail_manager,
+            mock_config,
+            mock_logger,
         )
 
         mock_render.assert_called()
@@ -172,10 +198,3 @@ class TestGalleryUtils:
     def test_auto_set_thresholds_empty(self):
         updates = auto_set_thresholds({}, 50, ["k"], [])
         assert "value" not in updates["slider_k"]
-
-    # --- clear_mask_cache ---
-
-    @patch("ui.gallery_utils._load_mask_cached.cache_clear")
-    def test_clear_mask_cache(self, mock_cache_clear):
-        clear_mask_cache()
-        mock_cache_clear.assert_called_once()

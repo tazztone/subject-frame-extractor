@@ -183,7 +183,7 @@ def _apply_metric_filters(
                         reasons[filenames[i]].append(reason_missing)
             else:
                 filled_arr = np.nan_to_num(arr, nan=float(nan_fill))
-                mask &= (filled_arr >= float(min_v))
+                mask &= filled_arr >= float(min_v)
 
                 not_nan_mask = ~np.isnan(arr)
                 fail_low_mask = not_nan_mask & (filled_arr < float(min_v))

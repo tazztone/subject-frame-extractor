@@ -64,19 +64,12 @@ def test_scene_state():
     assert state.scene.initial_bbox == [0, 0, 10, 10]
     assert state.scene.selected_bbox == [0, 0, 10, 10]
 
-    # Set manual bbox
-    state.set_manual_bbox([5, 5, 15, 15], "user")
-    assert state.scene.is_overridden is True
-    assert state.scene.status == SceneStatus.INCLUDED
-
     # Reset
     state.reset()
     assert state.scene.is_overridden is False
     assert state.scene.selected_bbox == [0, 0, 10, 10]
 
-    # Include/Exclude
-    state.include()
-    assert state.scene.status == SceneStatus.INCLUDED
+    # Exclude
     state.exclude()
     assert state.scene.status == SceneStatus.EXCLUDED
 
@@ -116,10 +109,6 @@ def test_scene_state_dict_and_initial_bbox():
 
     # Line 138: data property
     assert state.data["shot_id"] == 1
-
-    # Line 151: reset is_overridden if bbox match
-    state.set_manual_bbox([0, 0, 10, 10], "reset")
-    assert state.scene.is_overridden is False
 
 
 def test_analysis_parameters_optional_coercion():

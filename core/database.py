@@ -15,7 +15,7 @@ from core.db_schema import migrate_database
 
 
 class LazyRowDict(dict):
-    __slots__ = ('_parsed',)
+    __slots__ = ("_parsed",)
 
     def __init__(self, row_dict: Dict[str, Any]):
         super().__init__(row_dict)
@@ -325,14 +325,3 @@ class Database:
         for row in rows:
             results.append(LazyRowDict(dict(row)))
         return results
-
-    def count_errors(self) -> int:
-        """Counts the number of records with errors."""
-        self.flush()
-        if not self.conn:
-            self.connect()
-        assert self.conn is not None
-        cursor = self.conn.cursor()
-        cursor.execute("SELECT COUNT(*) FROM metadata WHERE error IS NOT NULL")
-        result = cursor.fetchone()
-        return result[0] if result else 0

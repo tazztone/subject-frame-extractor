@@ -1,4 +1,4 @@
-from core.enums import PropagationDirection, SceneStatus, get_coco_id
+from core.enums import SceneStatus, get_coco_id
 
 
 def test_scene_status_values():
@@ -7,14 +7,6 @@ def test_scene_status_values():
     assert SceneStatus.INCLUDED == "included"
     assert SceneStatus.EXCLUDED == "excluded"
     assert str(SceneStatus.PENDING) == "pending"
-
-
-def test_propagation_direction_values():
-    """Verify PropagationDirection enum values."""
-    assert PropagationDirection.FORWARD == "forward"
-    assert PropagationDirection.BACKWARD == "backward"
-    assert PropagationDirection.BOTH == "both"
-    assert str(PropagationDirection.FORWARD) == "forward"
 
 
 def test_get_coco_id_basic():

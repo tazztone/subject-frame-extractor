@@ -129,13 +129,20 @@ class FilteringHandler:
                 slider_values=slider_values_dict,
                 dedup_method=dedup_method,
                 page=page_num,
-                page_size=self.config.filter_gallery_page_size if hasattr(self.config, 'filter_gallery_page_size') else 500,
+                page_size=self.config.filter_gallery_page_size
+                if hasattr(self.config, "filter_gallery_page_size")
+                else 500,
             ),
             self.thumbnail_manager,
             self.config,
             self.logger,
         )
-        return result["filter_status_text"], result["results_gallery"], result["filter_total_pages_label"], result["filter_page_number_input"]
+        return (
+            result["filter_status_text"],
+            result["results_gallery"],
+            result["filter_total_pages_label"],
+            result["filter_page_number_input"],
+        )
 
     @safe_ui_callback("Reset Filters")
     def on_reset_filters(self, state: ApplicationState) -> tuple:

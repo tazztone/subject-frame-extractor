@@ -23,12 +23,6 @@ class SubjectDetection:
     type: str  # "yolo26n" | "yolo12l_seg"
     mask: Optional[np.ndarray] = None  # bool H×W, only from yolo12l_seg
 
-    def to_dict(self) -> dict:
-        """Compatibility method for legacy SeedSelector dict-based logic."""
-        # Manually construct dict to avoid deep-copying the large numpy mask array
-        # which asdict() would do.
-        return {"bbox": self.bbox, "conf": self.conf, "class_id": self.class_id, "type": self.type}
-
 
 # Alias for backward compatibility
 PersonDetection = SubjectDetection

@@ -1,14 +1,11 @@
 from __future__ import annotations
 
-import contextlib
 import functools
-import gc
 import inspect
 import traceback
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
 import numpy as np
-import torch
 
 
 def _setup_triton_mock():
@@ -48,23 +45,6 @@ def _setup_triton_mock():
 
 if TYPE_CHECKING:
     from core.models import AnalysisParameters, Scene
-
-# Re-export from specialized modules for backward compatibility
-from core.image_utils import (  # noqa: F401
-    draw_bbox,
-    postprocess_mask,
-    render_mask_overlay,
-    rgb_to_pil,
-)
-from core.io_utils import (  # noqa: F401
-    create_frame_map,
-    detect_hwaccel,
-    download_model,
-    is_image_folder,
-    list_images,
-    sanitize_filename,
-    validate_video_file,
-)
 
 
 def handle_common_errors(result_class_or_func: Any = None):
@@ -258,14 +238,3 @@ def _to_json_safe(obj: Any) -> Any:
     if isinstance(obj, BaseModel):
         return obj.model_dump()
     return obj
-
-
-@contextlib.contextmanager
-def safe_resource_cleanup(device: str = "cpu"):
-    """Context manager to ensure garbage collection and CUDA cache clearing."""
-    try:
-        yield
-    finally:
-        gc.collect()
-        if device == "cuda" and torch.cuda.is_available():
-            torch.cuda.empty_cache()

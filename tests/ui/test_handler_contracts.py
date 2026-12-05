@@ -22,7 +22,7 @@ def mock_app():
     config.default_seed_strategy = "Largest Person"
     config.default_primary_seed_strategy = "🤖 Automatic Detection"
     config.default_face_model_name = "buffalo_l"
-    config.debug_mode = True
+    config.debug = True
     config.gradio_auto_pctl_input = 50
     config.gradio_show_mask_overlay = True
     config.gradio_overlay_alpha = 0.5

@@ -55,17 +55,13 @@ def test_registry_duplicate_registration_warns():
     assert OperatorRegistry.get("dup") == op2
 
 
-def test_registry_initialize_cleanup():
+def test_registry_initialize():
     op = MockOperator("test")
     OperatorRegistry.register(op)
 
     OperatorRegistry.initialize_all(None)
     assert op.initialized is True
     assert "test" in OperatorRegistry._initialized
-
-    OperatorRegistry.cleanup_all()
-    assert op.cleaned is True
-    assert "test" not in OperatorRegistry._initialized
 
 
 def test_register_operator_decorator():

@@ -2,27 +2,11 @@
 Configuration Management for Frame Extractor & Analyzer
 """
 
-import json
-import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-logger = logging.getLogger(__name__)
-
-
-def json_config_settings_source() -> Dict[str, Any]:
-    """Loads settings from a JSON file for Pydantic settings."""
-    try:
-        config_path = "config.json"
-        if Path(config_path).is_file():
-            with open(config_path, "r", encoding="utf-8") as f:
-                return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError) as e:
-        logger.error(f"Failed to load config from {config_path}: {e}")
-    return {}
 
 
 class Config(BaseSettings):
@@ -67,9 +51,7 @@ class Config(BaseSettings):
     )
 
     # FFmpeg
-    ffmpeg_log_level: str = "info"
     ffmpeg_thumbnail_quality: int = 80
-    ffmpeg_scene_threshold: float = 0.4
     ffmpeg_hwaccel: str = "auto"  # auto, cuda, vaapi, videotoolbox, off
 
     # Cache
@@ -83,8 +65,6 @@ class Config(BaseSettings):
     retry_backoff_seconds: List[float] = Field(default_factory=lambda: [1, 5, 15])
 
     # Quality Scaling
-    quality_entropy_normalization: float = 8.0
-    quality_resolution_denominator: int = 500000
     quality_contrast_clamp: float = 2.0
     quality_niqe_offset: float = 10.0
     quality_niqe_scale_factor: float = 10.0
@@ -92,13 +72,10 @@ class Config(BaseSettings):
     # Masking
     masking_keep_largest_only: bool = True
     masking_close_kernel_size: int = 5
-    masking_open_kernel_size: int = 5
 
     # UI Defaults
-    default_thumbnails_only: bool = True
     default_thumb_megapixels: float = 0.5
     default_scene_detect: bool = True
-    default_scene_detect_threshold: float = 27.0
     default_max_resolution: str = "maximum available"
     default_pre_analysis_enabled: bool = True
     default_pre_sample_nth: int = 5
@@ -110,15 +87,11 @@ class Config(BaseSettings):
     default_subject_detector_model: str = "YOLO12l-Seg"
     default_subject_detector_class: str = "person"
     default_subject_detector_threshold: float = 0.45
-    default_text_prompt: str = "a person"
     default_resume: bool = False
     default_require_face_match: bool = False
-    default_enable_dedup: bool = True
-    default_dedup_thresh: int = 5
     default_method: str = "all"
     default_interval: float = 5.0
     default_nth_frame: int = 5
-    default_disable_parallel: bool = False
     scene_detect_threshold: float = 27.0
 
     # Filter Defaults
@@ -187,9 +160,6 @@ class Config(BaseSettings):
     monitoring_memory_critical_threshold_mb: int = 16384
     monitoring_memory_watchdog_enabled: bool = True
     monitoring_gpu_memory_critical_threshold_mb: int = 7168  # Protect 8GB cards
-    monitoring_cpu_warning_threshold_percent: float = 90.0
-    monitoring_gpu_memory_warning_threshold_percent: int = 90
-    monitoring_memory_limit_mb: int = 8192
 
     # Export Options
     export_enable_crop: bool = True
@@ -215,7 +185,6 @@ class Config(BaseSettings):
 
     # Utility Defaults
     utility_max_filename_length: int = 50
-    utility_video_extensions: List[str] = Field(default_factory=lambda: [".mp4", ".mov", ".mkv", ".avi", ".webm"])
     utility_image_extensions: List[str] = Field(
         default_factory=lambda: [
             ".png",
@@ -232,9 +201,6 @@ class Config(BaseSettings):
         ]
     )
 
-    # PostProcessing
-    postprocessing_mask_fill_kernel_size: int = 5
-
     # Visualization
     visualization_bbox_color: List[int] = Field(default_factory=lambda: [255, 0, 0])
     visualization_bbox_thickness: int = 2
@@ -250,10 +216,6 @@ class Config(BaseSettings):
     # Analysis
     analysis_default_batch_size: int = 50
     analysis_default_workers: int = 4
-
-    # Validation
-    validation_min_duration_secs: int = 1
-    validation_min_frame_count: int = 10
 
     # Model Defaults
     model_face_analyzer_det_size: List[int] = Field(default_factory=lambda: [640, 640])
@@ -272,12 +234,10 @@ class Config(BaseSettings):
     allowed_paths: List[str] = Field(
         default_factory=list, description="Additional paths allowed for Gradio file serving"
     )
-    debug_mode: bool = False
 
     def validate(self):
         """Explicitly validates the configuration."""
         self._validate_paths()
-        # Additional validation logic can be added here
 
     def _validate_paths(self):
         """Ensures critical directories exist and are writable."""
@@ -330,5 +290,7 @@ class Config(BaseSettings):
 
     def save_config(self, path: str = "config.json"):
         """Saves the current configuration to a JSON file."""
+        import json
+
         with open(path, "w", encoding="utf-8") as f:
             json.dump(self.model_dump(), f, indent=4)

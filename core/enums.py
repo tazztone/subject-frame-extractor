@@ -12,17 +12,6 @@ class SceneStatus(str, Enum):
         return self.value
 
 
-class PropagationDirection(str, Enum):
-    """Direction for SAM3 mask propagation."""
-
-    FORWARD = "forward"
-    BACKWARD = "backward"
-    BOTH = "both"
-
-    def __str__(self) -> str:
-        return self.value
-
-
 class SeedStrategy(str, Enum):
     """Strategies for initial subject seeding."""
 

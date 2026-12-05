@@ -45,7 +45,7 @@ def test_process_ffmpeg_showinfo(mock_logger):
 
 
 @patch("core.managers.extraction.subprocess.Popen")
-@patch("core.utils.detect_hwaccel", return_value=(None, None))
+@patch("core.io_utils.detect_hwaccel", return_value=(None, None))
 def test_run_ffmpeg_extraction(mock_detect, mock_popen, mock_logger, mock_config, tmp_path):
     mock_process = MagicMock()
     mock_process.stdout.readline.side_effect = ["progress=end", ""]

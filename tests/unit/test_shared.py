@@ -2,13 +2,13 @@
 Tests for shared utilities in core/shared.py.
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
 
 from core.models import Scene
-from core.shared import build_scene_gallery_items, create_scene_thumbnail_with_badge, scene_caption, scene_matches_view
+from core.shared import build_scene_gallery_items, scene_caption, scene_matches_view
 
 
 class TestSharedUtils:
@@ -27,34 +27,6 @@ class TestSharedUtils:
         # View "Rejected"
         assert not scene_matches_view(scene_inc, "Rejected")
         assert scene_matches_view(scene_exc, "Rejected")
-
-    def test_create_scene_thumbnail_with_badge(self):
-        # Create a simple green image
-        img = np.zeros((100, 100, 3), dtype=np.uint8)
-        img[:] = (0, 255, 0)
-
-        # Non-excluded scene: should be same as input (copy)
-        res_ok = create_scene_thumbnail_with_badge(img, 1, False)
-        assert np.array_equal(res_ok, img)
-
-        res_ok_str = create_scene_thumbnail_with_badge(img, 1, "included")
-        assert np.array_equal(res_ok_str, img)
-
-        # Excluded scene: should have modifications (badge)
-        res_bad = create_scene_thumbnail_with_badge(img, 2, True)
-        assert not np.array_equal(res_bad, img)
-        assert np.array_equal(res_bad[0, 0], [33, 128, 141])
-
-        res_bad_str = create_scene_thumbnail_with_badge(img, 2, "excluded")
-        assert np.array_equal(res_bad_str[0, 0], [33, 128, 141])
-
-        # Pending scene
-        res_pending = create_scene_thumbnail_with_badge(img, 3, "pending")
-        assert np.array_equal(res_pending[0, 0], [128, 128, 128])
-
-        # Error scene
-        res_error = create_scene_thumbnail_with_badge(img, 4, "error")
-        assert np.array_equal(res_error[0, 0], [255, 0, 0])
 
     def test_scene_caption(self):
         scene = Scene(shot_id=5, start_frame=10, end_frame=20, status="included", seed_type="manual")
@@ -114,20 +86,6 @@ class TestSharedUtils:
     def test_scene_matches_view_invalid(self):
         scene = Scene(shot_id=1, start_frame=0, end_frame=1)
         assert not scene_matches_view(scene, "InvalidView")
-
-    def test_create_scene_thumbnail_with_badge_config(self):
-        img = np.zeros((100, 100, 3), dtype=np.uint8)
-        config = MagicMock()
-        config.visualization_badge_excluded_color = [255, 0, 0]
-        config.visualization_badge_text_color = [0, 0, 0]
-
-        res = create_scene_thumbnail_with_badge(img, 1, True, config=config)
-        # Check if border color is applied (Blue in RGB if config says [255, 0, 0])
-        # Wait, cv2 draws in BGR if color is a tuple?
-        # The code does `tuple(config.visualization_badge_excluded_color)`
-        # If config is [255, 0, 0], border is (255, 0, 0).
-        # Pixel (0,0) should be (255, 0, 0)
-        assert np.array_equal(res[0, 0], [255, 0, 0])
 
     def test_scene_caption_dict(self):
         scene = {"shot_id": 1, "start_frame": 0, "end_frame": 10, "status": "excluded", "rejection_reasons": ["test"]}

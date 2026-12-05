@@ -7,7 +7,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from core.io_utils import atomic_write_text
 from core.logger import JSONFormatter, setup_logging
 from core.managers.registry import ModelRegistry
 from core.xmp_writer import write_xmp_sidecar
@@ -68,15 +67,6 @@ class TestRobustnessPhase2:
             assert found
 
     # --- 2. Atomic Write Tests ---
-
-    def test_atomic_write_text(self, temp_dir):
-        target = temp_dir / "test.txt"
-        content = "atomic content"
-
-        atomic_write_text(target, content)
-
-        assert target.exists()
-        assert target.read_text() == content
 
     def test_xmp_writer_atomic(self, temp_dir):
         source = temp_dir / "image.jpg"

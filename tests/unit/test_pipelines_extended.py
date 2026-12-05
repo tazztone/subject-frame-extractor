@@ -18,9 +18,7 @@ def mock_download_model():
 class TestPipelinesExtended:
     @pytest.fixture
     def mock_db(self):
-        db = MagicMock(spec=Database)
-        db.count_errors.return_value = 0
-        return db
+        return MagicMock(spec=Database)
 
     @pytest.fixture
     def mock_params(self, tmp_path):

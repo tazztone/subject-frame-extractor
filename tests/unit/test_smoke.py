@@ -68,7 +68,7 @@ class TestImportSmoke:
     def test_import_core_utils(self):
         from core import utils
 
-        assert utils.create_frame_map is not None
+        assert utils.estimate_totals is not None
 
     def test_import_core_error_handling(self):
         from core import error_handling
